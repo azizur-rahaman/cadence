@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Video } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
@@ -19,6 +19,7 @@ function roleBadgeVariant(role: RoleType): BadgeVariant {
 }
 
 export function AppHeader() {
+  const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
   const {
@@ -98,16 +99,23 @@ export function AppHeader() {
           </div>
 
           {activeMeeting ? (
-            <Link href={`/meetings/${activeMeeting.id}`}>
-              <Button
-                variant="primary"
-                size="sm"
-                className="bg-success text-text-inverse hover:bg-success-hover"
-              >
-                <span className="h-2 w-2 rounded-full bg-text-inverse" aria-hidden="true" />
-                Join Live Meeting
-              </Button>
-            </Link>
+            pathname === `/meetings/${activeMeeting.id}` ? (
+              <Badge variant="success" className="px-2 py-1">
+                <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
+                In Live Meeting
+              </Badge>
+            ) : (
+              <Link href={`/meetings/${activeMeeting.id}`}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className="bg-success text-text-inverse hover:bg-success-hover"
+                >
+                  <span className="h-2 w-2 rounded-full bg-text-inverse" aria-hidden="true" />
+                  Join Live Meeting
+                </Button>
+              </Link>
+            )
           ) : (
             <Button
               variant="primary"

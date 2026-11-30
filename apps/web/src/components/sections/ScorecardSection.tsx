@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, CheckCircle2, Clock, Link2, XCircle } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
@@ -70,6 +70,8 @@ export function ScorecardSection({
 }: ScorecardSectionProps) {
   const { token, user } = useSession();
   const queryClient = useQueryClient();
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const lastAutoScrolledKeyRef = useRef<string | null>(null);
 
   const [editingCell, setEditingCell] = useState<{
     measurableId: string;
@@ -159,6 +161,21 @@ export function ScorecardSection({
     });
   }
 
+  const scorecard = scorecardQuery.data;
+
+  // Auto-scroll once per team/view load to the most recent / current weeks on the right.
+  useEffect(() => {
+    if (!scorecard || !scrollContainerRef.current) return;
+    const autoScrollKey = `${teamId}:${highlightWeek ?? scorecard.current_week_start}`;
+    if (lastAutoScrolledKeyRef.current === autoScrollKey) return;
+    lastAutoScrolledKeyRef.current = autoScrollKey;
+
+    const el = scrollContainerRef.current;
+    requestAnimationFrame(() => {
+      el.scrollLeft = el.scrollWidth - el.clientWidth;
+    });
+  }, [scorecard, teamId, highlightWeek]);
+
   if (scorecardQuery.isLoading) {
     return (
       <Card className="animate-pulse p-5">
@@ -178,7 +195,6 @@ export function ScorecardSection({
     );
   }
 
-  const scorecard = scorecardQuery.data;
   if (!scorecard) return null;
 
   const effectiveHighlight = highlightWeek ?? scorecard.last_closed_week_start;
@@ -237,7 +253,10 @@ export function ScorecardSection({
       ) : null}
 
       {/* Scrollable 13-Week Compact ADS Table */}
-      <div className="relative w-full max-w-full overflow-x-auto overscroll-x-contain">
+      <div
+        ref={scrollContainerRef}
+        className="relative w-full max-w-full overflow-x-auto overscroll-x-contain"
+      >
         <table className="w-full border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-border bg-surface-sunken text-text-subtle">
@@ -281,7 +300,9 @@ export function ScorecardSection({
               <tr key={row.id} className="group transition-colors hover:bg-surface-hovered">
                 <td className="sticky left-0 z-10 border-r border-border bg-surface px-3 py-2 group-hover:bg-surface-hovered">
                   <div className="text-sm font-medium leading-5 text-text">{row.name}</div>
-                  <div className="text-[11px] text-text-subtlest">{row.unit}</div>
+                  <div className="text-[11px] text-text-subtlest">
+                    {row.unit} · Goal {row.goal.label}
+                  </div>
                 </td>
                 <td className="border-r border-border px-3 py-2 text-text-subtle">
                   <div className="flex items-center gap-1.5">
@@ -357,13 +378,21 @@ export function ScorecardSection({
                         {/* Off-track Make it an Issue / Linked lozenge */}
                         {cell.status === "off_track" && !isEditing ? (
                           cell.unsolved_issue_id ? (
-                            <span
+                            <button
+                              type="button"
                               title={`Linked to unsolved Issue ${cell.unsolved_issue_id}`}
-                              className="mt-0.5 inline-flex items-center gap-0.5 rounded-xs bg-surface/90 px-1 py-px text-[10px] font-bold uppercase text-danger-text"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setFeedback({
+                                  tone: "info",
+                                  text: `Linked to unsolved Issue ${(cell.unsolved_issue_id ?? "").toUpperCase()} (${row.name}, week of ${formatShortWeek(cell.week_start)}). View or solve it in Issues.`,
+                                });
+                              }}
+                              className="mt-0.5 inline-flex items-center gap-0.5 rounded-xs bg-surface/90 px-1 py-px text-[10px] font-bold uppercase text-danger-text transition-colors hover:bg-surface"
                             >
                               <Link2 className="h-2.5 w-2.5" aria-hidden="true" />
                               Issue
-                            </span>
+                            </button>
                           ) : !readOnly ? (
                             <button
                               type="button"
