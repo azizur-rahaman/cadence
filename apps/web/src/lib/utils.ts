@@ -16,3 +16,23 @@ export function formatRoleLabel(role: RoleType): string {
       return "Observer";
   }
 }
+
+const COMPANY_DATETIME_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Chicago",
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+export function formatCompanyDateTime(isoString: string | null | undefined): string {
+  if (!isoString) {
+    return "";
+  }
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) {
+    return isoString;
+  }
+  return COMPANY_DATETIME_FORMATTER.format(date);
+}

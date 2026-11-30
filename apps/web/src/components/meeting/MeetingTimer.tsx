@@ -35,9 +35,11 @@ export function MeetingTimer({ section, timer, serverNow }: MeetingTimerProps) {
 
   if (section === "ended") {
     return (
-      <div className="flex items-center gap-2 rounded-lg border border-border bg-[#F8FAFC] px-4 py-2">
-        <Clock className="h-4 w-4 text-[#64748B]" aria-hidden="true" />
-        <span className="text-sm font-semibold text-[#475569]">Meeting Ended</span>
+      <div className="flex items-center gap-2 rounded-sm border border-border bg-surface-sunken px-3 py-1.5">
+        <Clock className="h-4 w-4 text-text-subtlest" aria-hidden="true" />
+        <span className="text-xs font-semibold uppercase tracking-wide text-text-subtle">
+          Meeting Ended
+        </span>
       </div>
     );
   }
@@ -49,18 +51,18 @@ export function MeetingTimer({ section, timer, serverNow }: MeetingTimerProps) {
     <div
       data-testid="meeting-timer"
       className={cn(
-        "flex items-center gap-3 rounded-lg border px-4 py-2 transition-colors",
+        "flex items-center gap-2.5 rounded-sm border px-3 py-1.5 transition-colors",
         isOverTime
-          ? "border-[#FCA5A5] bg-[#FEF2F2] text-[#991B1B]"
-          : "border-border bg-white text-foreground",
+          ? "border-danger-lozenge bg-danger-bg text-danger-text"
+          : "border-border bg-surface-sunken text-text",
       )}
     >
       {isOverTime ? (
-        <AlertTriangle className="h-5 w-5 shrink-0 text-[#DC2626]" aria-hidden="true" />
+        <AlertTriangle className="h-4 w-4 shrink-0 text-danger" aria-hidden="true" />
       ) : (
-        <Clock className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+        <Clock className="h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
       )}
-      <span className="font-mono text-2xl font-bold tracking-tight tabular-nums">
+      <span className="font-mono text-xl font-bold leading-none tracking-tight tabular-nums">
         {formatClock(remaining)}
       </span>
       {isOverTime ? <Badge variant="danger">Over time</Badge> : null}

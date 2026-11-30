@@ -35,10 +35,10 @@ make up / make down                         # Start or stop the Docker Compose s
 make seed                                   # Re-run idempotent seed loader safely (no duplicates)
 make report                                 # Print rules_report JSON for current APP_NOW (frozen clock)
 APP_NOW=2026-11-16T15:00:00Z make report    # Run rules report at any alternate date
-make test                                   # Unattended pytest suite (Rules + DB + API/RBAC/WS + 20x concurrency)
+make test-api                               # Unattended pytest suite (Rules + DB + API/RBAC/WS + 20x concurrency)
+make test                                   # Full unattended suite (rules + DB + API + report parity + 2-browser E2E)
 make test-e2e                               # Two-browser Playwright E2E suite against live stack
-make verify                                 # Full gate: ruff + tsc --noEmit + make test
-python3 docs/test/run-all.py                # Local full driver: health + make verify + report parity + E2E
+make verify                                 # Fast pre-commit gate: ruff + tsc --noEmit + make test-api
 ```
 
 ---

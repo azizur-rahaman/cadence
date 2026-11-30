@@ -11,6 +11,7 @@ import {
   ListPlus,
   Plus,
 } from "lucide-react";
+import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -24,7 +25,7 @@ import {
   updateIssuePriority,
 } from "@/lib/api";
 import type { IssueDto } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, formatCompanyDateTime } from "@/lib/utils";
 import { useSession } from "@/providers/AppProviders";
 
 export interface IssuesSectionProps {
@@ -184,17 +185,17 @@ export function IssuesSection({
 
   if (issuesQuery.isLoading) {
     return (
-      <Card className="animate-pulse">
-        <div className="h-5 w-36 rounded bg-surface-secondary" />
-        <div className="mt-4 h-40 w-full rounded bg-surface-secondary" />
+      <Card className="animate-pulse p-5">
+        <div className="h-5 w-36 rounded-sm bg-surface-hovered" />
+        <div className="mt-4 h-40 w-full rounded-sm bg-surface-hovered" />
       </Card>
     );
   }
 
   if (issuesQuery.isError) {
     return (
-      <Card className="border-[#FECACA] bg-[#FEF2F2]">
-        <p className="text-sm font-medium text-[#991B1B]">
+      <Card className="border-l-4 border-l-danger bg-danger-bg p-4">
+        <p className="text-sm font-medium text-danger-text">
           Unable to load Issues: {issuesQuery.error.message}
         </p>
       </Card>
@@ -209,15 +210,13 @@ export function IssuesSection({
   return (
     <Card className="overflow-hidden p-0">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-base font-semibold text-foreground">Issues (IDS)</h2>
-            <Badge variant="neutral" className="tabular-nums">
-              {data.unsolved.length} open
-            </Badge>
+            <h2 className="text-base font-semibold leading-5 text-text">Issues (IDS)</h2>
+            <Badge appearance="counter">{data.unsolved.length} open</Badge>
           </div>
-          <p className="mt-0.5 text-xs text-[#64748B]">
+          <p className="mt-0.5 text-xs text-text-subtlest">
             Ordered server-side by priority (5 → 1, unranked last) then oldest first.
           </p>
         </div>
@@ -238,16 +237,18 @@ export function IssuesSection({
         <div
           role="status"
           className={cn(
-            "flex items-center justify-between border-b px-5 py-2.5 text-xs font-medium",
-            feedback.tone === "success" && "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]",
-            feedback.tone === "error" && "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]",
+            "flex items-center justify-between border-b border-l-4 px-4 py-2 text-xs font-medium",
+            feedback.tone === "success" &&
+              "border-b-success-lozenge border-l-success bg-success-bg text-success-text",
+            feedback.tone === "error" &&
+              "border-b-danger-lozenge border-l-danger bg-danger-bg text-danger-text",
           )}
         >
           <span>{feedback.text}</span>
           <button
             type="button"
             onClick={() => setFeedback(null)}
-            className="ml-4 underline opacity-80 hover:opacity-100"
+            className="ml-4 font-semibold hover:underline"
           >
             Dismiss
           </button>
@@ -262,10 +263,13 @@ export function IssuesSection({
             if (!newTitle.trim()) return;
             createIssueMutation.mutate();
           }}
-          className="flex flex-wrap items-end gap-3 border-b border-border bg-[#F8FAFC] px-5 py-4"
+          className="flex flex-wrap items-end gap-3 border-b border-border bg-surface-sunken px-4 py-3"
         >
           <div className="min-w-[240px] flex-1">
-            <label className="block text-xs font-medium text-[#475569]" htmlFor="new-issue-title">
+            <label
+              className="block text-xs font-semibold text-text-subtle"
+              htmlFor="new-issue-title"
+            >
               Issue title
             </label>
             <input
@@ -275,12 +279,12 @@ export function IssuesSection({
               placeholder="e.g., Enterprise onboarding taking 3 weeks"
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
-              className="mt-1 w-full rounded-md border border-border-strong bg-white px-3 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="ads-input mt-1 w-full"
             />
           </div>
           <div className="w-36">
             <label
-              className="block text-xs font-medium text-[#475569]"
+              className="block text-xs font-semibold text-text-subtle"
               htmlFor="new-issue-priority"
             >
               Priority
@@ -289,7 +293,7 @@ export function IssuesSection({
               id="new-issue-priority"
               value={newPriority}
               onChange={(e) => setNewPriority(e.target.value)}
-              className="mt-1 w-full rounded-md border border-border-strong bg-white px-2.5 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="ads-select mt-1 w-full"
             >
               <option value="">Unranked</option>
               <option value="5">P5 (Highest)</option>
@@ -305,28 +309,49 @@ export function IssuesSection({
         </form>
       ) : null}
 
-      {/* Unsolved Issues List */}
+      {/* Unsolved Issues List (Jira Backlog Row Style) */}
       <ul className="divide-y divide-border">
         {data.unsolved.length === 0 ? (
-          <li className="px-5 py-8 text-center text-sm text-[#64748B]">
+          <li className="px-4 py-8 text-center text-sm text-text-subtlest">
             No unsolved Issues for this team.
           </li>
         ) : (
           data.unsolved.map((issue) => (
-            <li key={issue.id} className="px-5 py-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <AlertCircle className="h-4 w-4 shrink-0 text-[#D97706]" aria-hidden="true" />
-                    <span className="text-sm font-medium text-foreground">{issue.title}</span>
-                    {issue.source ? (
-                      <Badge variant="info" className="text-[11px]">
-                        <Link2 className="h-3 w-3" aria-hidden="true" />
-                        Scorecard · {issue.source.week_start}
-                      </Badge>
-                    ) : null}
+            <li
+              key={issue.id}
+              className="px-4 py-3 transition-colors duration-150 hover:bg-surface-hovered"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                  <AlertCircle
+                    className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs font-medium text-text-subtlest">
+                        {issue.id.toUpperCase()}
+                      </span>
+                      <span className="text-sm font-medium leading-5 text-text">
+                        {issue.title}
+                      </span>
+                      {issue.source ? (
+                        <Badge variant="info" appearance="subtle">
+                          <Link2 className="h-3 w-3" aria-hidden="true" />
+                          {issue.source.measurable_name ?? issue.source.measurable_id} ·{" "}
+                          {issue.source.week_start}
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-text-subtlest">
+                      <Avatar name={issue.owner_name} seed={issue.owner_id} size="xs" />
+                      <span>{issue.owner_name}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums">
+                        Created {formatCompanyDateTime(issue.created_at)}
+                      </span>
+                    </div>
                   </div>
-                  <p className="mt-1 text-xs text-[#64748B]">Owner: {issue.owner_name}</p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -346,7 +371,7 @@ export function IssuesSection({
                           priority: e.target.value ? Number(e.target.value) : null,
                         })
                       }
-                      className="rounded-md border border-border-strong bg-white px-2 py-1 text-xs font-medium text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                      className="ads-select h-8 text-xs font-medium"
                     >
                       <option value="">Unranked</option>
                       <option value="5">P5</option>
@@ -393,10 +418,10 @@ export function IssuesSection({
                       dueDate: todoDueDate || undefined,
                     });
                   }}
-                  className="mt-3 flex flex-wrap items-end gap-3 rounded-lg border border-border bg-[#F8FAFC] p-3"
+                  className="mt-3 flex flex-wrap items-end gap-3 rounded-sm border border-border bg-surface-sunken p-3"
                 >
                   <div className="min-w-[200px] flex-1">
-                    <label className="block text-xs font-medium text-[#475569]">
+                    <label className="block text-xs font-semibold text-text-subtle">
                       To-Do action item
                     </label>
                     <input
@@ -405,15 +430,15 @@ export function IssuesSection({
                       placeholder="Specific 7-day action..."
                       value={todoTitle}
                       onChange={(e) => setTodoTitle(e.target.value)}
-                      className="mt-1 w-full rounded-md border border-border-strong bg-white px-2.5 py-1.5 text-xs text-foreground"
+                      className="ads-input mt-1 w-full"
                     />
                   </div>
                   <div className="w-44">
-                    <label className="block text-xs font-medium text-[#475569]">Owner</label>
+                    <label className="block text-xs font-semibold text-text-subtle">Owner</label>
                     <select
                       value={todoOwnerId}
                       onChange={(e) => setTodoOwnerId(e.target.value)}
-                      className="mt-1 w-full rounded-md border border-border-strong bg-white px-2.5 py-1.5 text-xs text-foreground"
+                      className="ads-select mt-1 w-full"
                     >
                       {owners.map((o) => (
                         <option key={o.id} value={o.id}>
@@ -423,14 +448,14 @@ export function IssuesSection({
                     </select>
                   </div>
                   <div className="w-36">
-                    <label className="block text-xs font-medium text-[#475569]">
+                    <label className="block text-xs font-semibold text-text-subtle">
                       Due (default +7d)
                     </label>
                     <input
                       type="date"
                       value={todoDueDate}
                       onChange={(e) => setTodoDueDate(e.target.value)}
-                      className="mt-1 w-full rounded-md border border-border-strong bg-white px-2 py-1.5 text-xs text-foreground"
+                      className="ads-input mt-1 w-full"
                     />
                   </div>
                   <div className="flex gap-2">
@@ -440,7 +465,7 @@ export function IssuesSection({
                     <Button
                       type="button"
                       size="sm"
-                      variant="ghost"
+                      variant="subtle"
                       onClick={() => setTodoIssueId(null)}
                     >
                       Cancel
@@ -457,10 +482,10 @@ export function IssuesSection({
                     if (!resolutionNote.trim()) return;
                     solveMutation.mutate({ issueId: issue.id, note: resolutionNote.trim() });
                   }}
-                  className="mt-3 flex flex-wrap items-end gap-3 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5]/60 p-3"
+                  className="mt-3 flex flex-wrap items-end gap-3 rounded-sm border border-success-lozenge border-l-4 border-l-success bg-success-bg p-3"
                 >
                   <div className="min-w-[240px] flex-1">
-                    <label className="block text-xs font-medium text-[#065F46]">
+                    <label className="block text-xs font-semibold text-success-text">
                       Resolution note (required)
                     </label>
                     <input
@@ -469,7 +494,7 @@ export function IssuesSection({
                       placeholder="Summarize how this Issue was resolved..."
                       value={resolutionNote}
                       onChange={(e) => setResolutionNote(e.target.value)}
-                      className="mt-1 w-full rounded-md border border-border-strong bg-white px-2.5 py-1.5 text-xs text-foreground"
+                      className="ads-input mt-1 w-full"
                     />
                   </div>
                   <div className="flex gap-2">
@@ -479,7 +504,7 @@ export function IssuesSection({
                     <Button
                       type="button"
                       size="sm"
-                      variant="ghost"
+                      variant="subtle"
                       onClick={() => setSolvingId(null)}
                     >
                       Cancel
@@ -493,11 +518,11 @@ export function IssuesSection({
       </ul>
 
       {/* Collapsible Solved Issues */}
-      <div className="border-t border-border bg-[#F8FAFC] px-5 py-3">
+      <div className="border-t border-border bg-surface-sunken px-4 py-2.5">
         <button
           type="button"
           onClick={() => setShowSolved((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-foreground"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-subtle transition-colors hover:text-text"
         >
           {showSolved ? (
             <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
@@ -508,23 +533,42 @@ export function IssuesSection({
         </button>
 
         {showSolved ? (
-          <ul className="mt-3 space-y-2">
+          <ul className="mt-2.5 space-y-1.5">
             {data.solved.length === 0 ? (
-              <li className="text-xs text-[#64748B]">No solved Issues yet.</li>
+              <li className="text-xs text-text-subtlest">No solved Issues yet.</li>
             ) : (
               data.solved.map((issue) => (
                 <li
                   key={issue.id}
-                  className="rounded-md border border-border bg-white px-3 py-2.5 text-xs"
+                  className="rounded-sm border border-border bg-surface px-3 py-2 text-xs"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-foreground line-through opacity-80">
-                      {issue.title}
-                    </span>
-                    <Badge variant="success">Solved</Badge>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-text-subtlest">
+                        {issue.id.toUpperCase()}
+                      </span>
+                      <span className="font-medium text-text line-through opacity-75">
+                        {issue.title}
+                      </span>
+                      {issue.source ? (
+                        <Badge variant="info" appearance="subtle">
+                          <Link2 className="h-3 w-3" aria-hidden="true" />
+                          {issue.source.measurable_name ?? issue.source.measurable_id} ·{" "}
+                          {issue.source.week_start}
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {issue.solved_at ? (
+                        <span className="text-text-subtlest tabular-nums">
+                          Solved {formatCompanyDateTime(issue.solved_at)}
+                        </span>
+                      ) : null}
+                      <Badge variant="success">Solved</Badge>
+                    </div>
                   </div>
                   {issue.resolution_note ? (
-                    <p className="mt-1 text-[#475569]">Resolution: {issue.resolution_note}</p>
+                    <p className="mt-1 text-text-subtle">Resolution: {issue.resolution_note}</p>
                   ) : null}
                 </li>
               ))

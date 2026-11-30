@@ -90,10 +90,13 @@ def _get_team_tz(db: Session, company_id: str):
     return get_company_tz(company.timezone if company is not None else None)
 
 
-def _build_issue_dto(issue: Issue, owner_name: str) -> IssueDto:
+def _build_issue_dto(
+    issue: Issue, owner_name: str, measurable_name: str | None = None
+) -> IssueDto:
     source = (
         IssueSourceDto(
             measurable_id=issue.source_measurable_id,
+            measurable_name=measurable_name,
             week_start=issue.source_week_start,
         )
         if issue.source_measurable_id is not None and issue.source_week_start is not None
@@ -380,7 +383,7 @@ def make_issue_from_measurable(
             id=new_issue_id,
             team_id=ctx.team.id,
             title=title,
-            owner_id=measurable.owner_id,
+            owner_id=ctx.user.id,
             priority=None,
             created_at=now,
             solved_at=None,
@@ -418,7 +421,7 @@ def make_issue_from_measurable(
 
     payload = MakeIssueFromMeasurableResponseDto(
         created=created,
-        issue=_build_issue_dto(issue, owner_name),
+        issue=_build_issue_dto(issue, owner_name, measurable_name=measurable.name),
     )
     notify_team_workspace_change(background_tasks, ctx.team.id, "issues", db)
     return ok(payload, request=request, clock=clock)

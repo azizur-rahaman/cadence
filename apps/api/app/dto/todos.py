@@ -17,6 +17,7 @@ class TodoDto(BaseModel):
     done_at: datetime | None
     is_overdue: bool
     source_issue_id: str | None
+    source_issue_title: str | None = None
     created_at: datetime
     meeting_id: str | None
 
