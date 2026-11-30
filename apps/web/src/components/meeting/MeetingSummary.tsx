@@ -1,22 +1,51 @@
 "use client";
 
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle2, Clock, Star, Users, XCircle } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import type { MeetingStateDto } from "@/lib/types";
+import { fetchIssues, fetchScorecard } from "@/lib/api";
+import type { IssueDto, MeasurableRowDto, MeetingStateDto } from "@/lib/types";
+import { useSession } from "@/providers/AppProviders";
 
 interface MeetingSummaryProps {
   meeting: MeetingStateDto;
 }
 
 export function MeetingSummary({ meeting }: MeetingSummaryProps) {
+  const { token } = useSession();
   const summary = meeting.summary;
+
+  const scorecardQuery = useQuery({
+    queryKey: ["scorecard", meeting.team_id, "summary-lookup"],
+    enabled: Boolean(token && summary),
+    queryFn: async () => (await fetchScorecard(token!, meeting.team_id)).data,
+  });
+
+  const issuesQuery = useQuery({
+    queryKey: ["issues", meeting.team_id, "summary-lookup"],
+    enabled: Boolean(token && summary),
+    queryFn: async () => (await fetchIssues(token!, meeting.team_id)).data,
+  });
+
   if (!summary) return null;
 
   const measurableEntries = Object.entries(summary.measurable_status);
+  const measurableMap = new Map<string, MeasurableRowDto>(
+    (scorecardQuery.data?.measurables ?? []).map((m) => [m.id, m]),
+  );
+
+  const issueMap = new Map<string, IssueDto>();
+  if (issuesQuery.data) {
+    for (const iss of [...issuesQuery.data.unsolved, ...issuesQuery.data.solved]) {
+      issueMap.set(iss.id, iss);
+    }
+  }
+
+  const todoMap = new Map(meeting.todos_created.map((td) => [td.id, td]));
   const attendeeNameMap = new Map(meeting.attendees.map((a) => [a.user_id, a.name]));
 
   return (
@@ -55,37 +84,54 @@ export function MeetingSummary({ meeting }: MeetingSummaryProps) {
       </Card>
 
       {/* Jira Two-Column Detail View: Left Scorecard Snapshot, Right Details Panel */}
-      <div className="grid gap-5 lg:grid-cols-[1fr_360px]">
+      <div className="grid gap-5 lg:grid-cols-[1fr_420px]">
         {/* Left: Scorecard Snapshot */}
         <Card>
           <h3 className="text-xs font-bold uppercase tracking-[0.03em] text-text-subtle">
             Scorecard Status ({summary.scorecard_week})
           </h3>
           <ul className="mt-3 divide-y divide-border rounded-sm border border-border">
-            {measurableEntries.map(([mid, st]) => (
-              <li
-                key={mid}
-                className="flex items-center justify-between px-3 py-2 text-xs transition-colors hover:bg-surface-hovered"
-              >
-                <span className="font-mono font-medium text-text">{mid.toUpperCase()}</span>
-                {st === "on_track" ? (
-                  <Badge variant="success">
-                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                    On track
-                  </Badge>
-                ) : st === "off_track" ? (
-                  <Badge variant="danger">
-                    <XCircle className="h-3 w-3" aria-hidden="true" />
-                    Off track
-                  </Badge>
-                ) : (
-                  <Badge variant="neutral">
-                    <Clock className="h-3 w-3" aria-hidden="true" />
-                    Pending
-                  </Badge>
-                )}
-              </li>
-            ))}
+            {measurableEntries.map(([mid, st]) => {
+              const measurable = measurableMap.get(mid);
+              return (
+                <li
+                  key={mid}
+                  className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs transition-colors hover:bg-surface-hovered"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[11px] font-medium text-text-subtlest">
+                        {mid.toUpperCase()}
+                      </span>
+                      <span className="truncate text-sm font-medium text-text">
+                        {measurable ? measurable.name : mid.toUpperCase()}
+                      </span>
+                    </div>
+                    {measurable ? (
+                      <div className="mt-0.5 text-[11px] text-text-subtlest">
+                        {measurable.owner_name} · Goal {measurable.goal.label} {measurable.unit}
+                      </div>
+                    ) : null}
+                  </div>
+                  {st === "on_track" ? (
+                    <Badge variant="success">
+                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                      On track
+                    </Badge>
+                  ) : st === "off_track" ? (
+                    <Badge variant="danger">
+                      <XCircle className="h-3 w-3" aria-hidden="true" />
+                      Off track
+                    </Badge>
+                  ) : (
+                    <Badge variant="neutral">
+                      <Clock className="h-3 w-3" aria-hidden="true" />
+                      Pending
+                    </Badge>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </Card>
 
@@ -95,28 +141,81 @@ export function MeetingSummary({ meeting }: MeetingSummaryProps) {
             <h3 className="text-xs font-bold uppercase tracking-[0.03em] text-text-subtle">
               Outcomes
             </h3>
-            <div className="mt-3 grid grid-cols-2 gap-3">
+            <div className="mt-3 space-y-3">
+              {/* Issues Solved */}
               <div className="rounded-sm border border-border bg-surface-sunken p-3">
-                <div className="text-xs text-text-subtlest">Issues Solved</div>
-                <div className="mt-1 text-xl font-bold tabular-nums text-text">
-                  {summary.issues_solved.length}
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-text-subtle">Issues Solved</span>
+                  <Badge appearance="counter">{summary.issues_solved.length}</Badge>
                 </div>
                 {summary.issues_solved.length > 0 ? (
-                  <p className="mt-1 font-mono text-[11px] text-text-subtle">
-                    {summary.issues_solved.join(", ")}
+                  <ul className="mt-2 space-y-1.5">
+                    {summary.issues_solved.map((iid) => {
+                      const iss = issueMap.get(iid);
+                      return (
+                        <li
+                          key={iid}
+                          className="rounded-sm border border-border bg-surface px-2.5 py-1.5 text-xs"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono text-[11px] text-text-subtlest">
+                              {iid.toUpperCase()}
+                            </span>
+                            <span className="font-medium text-text">
+                              {iss ? iss.title : iid}
+                            </span>
+                          </div>
+                          {iss?.resolution_note ? (
+                            <p className="mt-0.5 text-[11px] text-text-subtle">
+                              Resolution: {iss.resolution_note}
+                            </p>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="mt-1.5 text-[11px] text-text-subtlest">
+                    No Issues solved during this meeting.
                   </p>
-                ) : null}
+                )}
               </div>
+
+              {/* To-Dos Created */}
               <div className="rounded-sm border border-border bg-surface-sunken p-3">
-                <div className="text-xs text-text-subtlest">To-Dos Created</div>
-                <div className="mt-1 text-xl font-bold tabular-nums text-text">
-                  {summary.todos_created.length}
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-text-subtle">To-Dos Created</span>
+                  <Badge appearance="counter">{summary.todos_created.length}</Badge>
                 </div>
                 {summary.todos_created.length > 0 ? (
-                  <p className="mt-1 font-mono text-[11px] text-text-subtle">
-                    {summary.todos_created.join(", ")}
+                  <ul className="mt-2 space-y-1.5">
+                    {summary.todos_created.map((tid) => {
+                      const td = todoMap.get(tid);
+                      return (
+                        <li
+                          key={tid}
+                          className="rounded-sm border border-border bg-surface px-2.5 py-1.5 text-xs"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono text-[11px] text-text-subtlest">
+                              {tid.toUpperCase()}
+                            </span>
+                            <span className="font-medium text-text">{td ? td.title : tid}</span>
+                          </div>
+                          {td ? (
+                            <p className="mt-0.5 text-[11px] text-text-subtlest tabular-nums">
+                              {td.owner_name} · Due {td.due_date}
+                            </p>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="mt-1.5 text-[11px] text-text-subtlest">
+                    No To-Dos created during this meeting.
                   </p>
-                ) : null}
+                )}
               </div>
             </div>
           </Card>
