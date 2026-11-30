@@ -33,7 +33,7 @@ from app.dto import (
     ok,
 )
 from app.errors import AppError
-from app.models import Company, Issue, Meeting, Todo, User
+from app.models import Company, Issue, Measurable, Meeting, Todo, User
 from app.realtime.hub import notify_team_workspace_change
 from app.rules import (
     IssueRecord,
@@ -47,10 +47,13 @@ from app.rules import (
 router = APIRouter(tags=["Issues"])
 
 
-def _issue_to_dto(issue: Issue, owner_name: str) -> IssueDto:
+def _issue_to_dto(
+    issue: Issue, owner_name: str, measurable_name: str | None = None
+) -> IssueDto:
     source = (
         IssueSourceDto(
             measurable_id=issue.source_measurable_id,
+            measurable_name=measurable_name,
             week_start=issue.source_week_start,
         )
         if issue.source_measurable_id is not None and issue.source_week_start is not None
@@ -99,6 +102,17 @@ def list_team_issues(
         if owner_ids
         else {}
     )
+    measurable_ids = {i.source_measurable_id for i in rows if i.source_measurable_id is not None}
+    measurable_names = (
+        {
+            m.id: m.name
+            for m in db.execute(select(Measurable).where(Measurable.id.in_(measurable_ids)))
+            .scalars()
+            .all()
+        }
+        if measurable_ids
+        else {}
+    )
     by_id = {i.id: i for i in rows}
 
     ordered_records = order_unsolved_issues(
@@ -113,7 +127,13 @@ def list_team_issues(
         ]
     )
     unsolved_dtos = [
-        _issue_to_dto(by_id[r.id], owners.get(by_id[r.id].owner_id, by_id[r.id].owner_id))
+        _issue_to_dto(
+            by_id[r.id],
+            owners.get(by_id[r.id].owner_id, by_id[r.id].owner_id),
+            measurable_names.get(by_id[r.id].source_measurable_id)
+            if by_id[r.id].source_measurable_id is not None
+            else None,
+        )
         for r in ordered_records
     ]
 
@@ -123,7 +143,14 @@ def list_team_issues(
         reverse=True,
     )
     solved_dtos = [
-        _issue_to_dto(i, owners.get(i.owner_id, i.owner_id)) for i in solved_rows
+        _issue_to_dto(
+            i,
+            owners.get(i.owner_id, i.owner_id),
+            measurable_names.get(i.source_measurable_id)
+            if i.source_measurable_id is not None
+            else None,
+        )
+        for i in solved_rows
     ]
 
     return ok(
@@ -213,8 +240,14 @@ def update_issue_priority(
 
     owner = db.get(User, issue.owner_id)
     owner_name = owner.name if owner is not None else issue.owner_id
+    measurable = (
+        db.get(Measurable, issue.source_measurable_id)
+        if issue.source_measurable_id is not None
+        else None
+    )
+    measurable_name = measurable.name if measurable is not None else None
     notify_team_workspace_change(background_tasks, issue.team_id, "issues", db)
-    return ok(_issue_to_dto(issue, owner_name), request=request, clock=clock)
+    return ok(_issue_to_dto(issue, owner_name, measurable_name), request=request, clock=clock)
 
 
 @router.post(
@@ -251,8 +284,14 @@ def solve_issue(
 
     owner = db.get(User, issue.owner_id)
     owner_name = owner.name if owner is not None else issue.owner_id
+    measurable = (
+        db.get(Measurable, issue.source_measurable_id)
+        if issue.source_measurable_id is not None
+        else None
+    )
+    measurable_name = measurable.name if measurable is not None else None
     notify_team_workspace_change(background_tasks, issue.team_id, "issues", db)
-    return ok(_issue_to_dto(issue, owner_name), request=request, clock=clock)
+    return ok(_issue_to_dto(issue, owner_name, measurable_name), request=request, clock=clock)
 
 
 @router.post(
@@ -320,6 +359,7 @@ def create_todo_from_issue(
         done_at=todo.done_at,
         is_overdue=overdue,
         source_issue_id=todo.source_issue_id,
+        source_issue_title=issue.title,
         created_at=todo.created_at,
         meeting_id=todo.meeting_id,
     )

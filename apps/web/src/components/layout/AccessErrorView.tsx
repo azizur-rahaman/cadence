@@ -29,16 +29,16 @@ export function AccessErrorView({
         : `Request error (${status})`;
 
   return (
-    <Card className="mx-auto mt-10 max-w-lg border-danger/30 bg-surface">
+    <Card className="mx-auto mt-10 max-w-lg border-l-4 border-l-danger bg-surface p-6">
       <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-danger-bg text-danger">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-danger-bg text-danger">
           <ShieldAlert className="h-5 w-5" aria-hidden="true" />
         </div>
         <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold text-foreground">{title}</h2>
-          <p className="mt-1 text-sm text-[#475569]">{message}</p>
+          <h2 className="text-base font-semibold text-text">{title}</h2>
+          <p className="mt-1 text-sm text-text-subtle">{message}</p>
           {code || requestId ? (
-            <p className="mt-2 font-mono text-xs text-[#64748B]">
+            <p className="mt-2 font-mono text-xs text-text-subtlest">
               {code ? `Code: ${code}` : null}
               {code && requestId ? " · " : null}
               {requestId ? `Request ID: ${requestId}` : null}

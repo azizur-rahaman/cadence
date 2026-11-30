@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 class IssueSourceDto(BaseModel):
     measurable_id: str
+    measurable_name: str | None = None
     week_start: date
 
 

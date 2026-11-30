@@ -3,63 +3,204 @@
 @tailwind utilities;
 
 :root {
-  /* Brand */
-  --primary: #2563EB;
-  --primary-hover: #1D4ED8;
-  --primary-foreground: #FFFFFF;
+  /* Brand & Primary (Atlassian Design System — Modern Blue) */
+  --color-brand: #0C66E4;
+  --color-brand-hover: #0055CC;
+  --color-brand-pressed: #09326C;
+  --color-brand-subtle: #E9F2FF;
+  --color-brand-subtle-hover: #CCE0FF;
 
-  /* Backgrounds */
-  --background: #F8FAFC;
+  /* Neutrals — Text */
+  --text: #172B4D;
+  --text-subtle: #44546F;
+  --text-subtlest: #626F86;
+  --text-disabled: #A5ADBA;
+  --text-inverse: #FFFFFF;
+  --link: #0C66E4;
+
+  /* Neutrals — Surfaces */
   --surface: #FFFFFF;
-  --surface-secondary: #F1F5F9;
+  --surface-sunken: #F7F8F9;
+  --surface-hovered: #F1F2F4;
+  --surface-pressed: #DCDFE4;
+  --neutral-alpha: #091E420F;
+  --neutral-alpha-hover: #091E4224;
 
-  /* Text */
-  --foreground: #0F172A;
-  --text-secondary: #475569;
-  --text-muted: #64748B;
+  /* Neutrals — Borders & Focus */
+  --border: #DFE1E6;
+  --border-input: #8590A2;
+  --border-focused: #388BFF;
 
-  /* Borders */
-  --border: #E2E8F0;
-  --border-strong: #CBD5E1;
+  /* Semantic — Success */
+  --success: #1F845A;
+  --success-hover: #216E4E;
+  --success-bg: #DFFCF0;
+  --success-lozenge: #BAF3DB;
+  --success-text: #216E4E;
 
-  /* Semantic */
-  --success: #15803D;
-  --success-bg: #DCFCE7;
+  /* Semantic — Danger */
+  --danger: #C9372C;
+  --danger-hover: #AE2E24;
+  --danger-bg: #FFEDEB;
+  --danger-lozenge: #FFD5D2;
+  --danger-text: #AE2E24;
 
-  --warning: #B45309;
-  --warning-bg: #FEF3C7;
+  /* Semantic — Warning */
+  --warning: #B38600;
+  --warning-bg: #FFF7D6;
+  --warning-lozenge: #F5CD47;
+  --warning-text: #7F5F01;
 
-  --danger: #DC2626;
-  --danger-bg: #FEE2E2;
+  /* Semantic — Information */
+  --info: #0C66E4;
+  --info-bg: #E9F2FF;
+  --info-lozenge: #CCE0FF;
+  --info-text: #0055CC;
 
-  --info: #2563EB;
-  --info-bg: #DBEAFE;
+  /* Semantic — Discovery & Teal */
+  --discovery: #6554C0;
+  --discovery-bg: #F3F0FF;
+  --discovery-text: #5E4DB2;
+  --teal: #00B8D9;
+  --teal-bg: #E3FAFC;
+  --teal-text: #008DA6;
+
+  /* Avatar deterministic tones (ADS accents) */
+  --avatar-blue: #0C66E4;
+  --avatar-teal: #008DA6;
+  --avatar-purple: #6554C0;
+  --avatar-green: #1F845A;
+  --avatar-amber: #B38600;
+  --avatar-red: #C9372C;
 
   /* Layout */
+  --header-height: 56px;
   --sidebar-width: 240px;
-  --header-height: 64px;
+  --sidebar-collapsed-width: 64px;
 
   /* Radius */
+  --radius-xs: 3px;
   --radius-sm: 4px;
   --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
 
-  /* Spacing */
-  --page-padding: 32px;
-  --card-padding: 24px;
+  /* Elevation Shadows (ADS) */
+  --shadow-card: 0 1px 1px #091E4240, 0 0 1px #091E424F;
+  --shadow-raised: 0 4px 8px -2px #091E4240, 0 0 1px #091E424F;
+  --shadow-overlay: 0 8px 12px #091E4226, 0 0 1px #091E424F;
 
-  /* Shadows */
-  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
-  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  /* Typography */
+  --font-sans-ads: "Atlassian Sans", var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", Ubuntu, "Droid Sans", "Helvetica Neue", sans-serif;
+  --font-mono-ads: "SFMono-Medium", "SF Mono", "Segoe UI Mono", "Roboto Mono", Menlo, Courier, monospace;
 }
 
-body {
-  background-color: var(--background);
-  color: var(--foreground);
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+@layer base {
+  html {
+    background-color: var(--surface-sunken);
+    color: var(--text);
+    font-family: var(--font-sans-ads);
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: var(--surface-sunken);
+    color: var(--text);
+    font-family: var(--font-sans-ads);
+    font-size: 14px;
+    line-height: 20px;
+    overflow-x: clip;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--border-focused);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .ads-input {
+    height: 32px;
+    border-radius: var(--radius-sm);
+    background-color: var(--surface);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 20px;
+    padding: 0 8px;
+    border: 1px solid var(--border-input);
+    box-shadow: inset 0 0 0 1px transparent;
+    transition: background-color 150ms ease-in-out, border-color 150ms ease-in-out, box-shadow 150ms ease-in-out;
+  }
+
+  .ads-input:hover:not(:disabled):not(:focus) {
+    background-color: var(--surface-hovered);
+  }
+
+  .ads-input:focus {
+    background-color: var(--surface);
+    border-color: var(--border-focused);
+    box-shadow: inset 0 0 0 1px var(--border-focused);
+    outline: none;
+  }
+
+  .ads-input::placeholder {
+    color: var(--text-subtlest);
+  }
+
+  .ads-select {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    border-radius: var(--radius-sm);
+    background-color: var(--surface);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1;
+    padding: 0 28px 0 10px;
+    border: 1px solid var(--border-input);
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2344546F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    background-size: 14px 14px;
+    transition: background-color 150ms ease-in-out, border-color 150ms ease-in-out;
+  }
+
+  .ads-select::picker-icon {
+    display: none;
+  }
+
+  .ads-select:hover:not(:disabled):not(:focus) {
+    background-color: var(--surface-hovered);
+  }
+
+  .ads-select:focus {
+    background-color: var(--surface);
+    border-color: var(--border-focused);
+    box-shadow: inset 0 0 0 1px var(--border-focused);
+    outline: none;
+  }
+
+  .ads-select:disabled,
+  .ads-input:disabled {
+    background-color: var(--surface-hovered);
+    color: var(--text-disabled);
+    border-color: var(--border);
+    cursor: not-allowed;
+  }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

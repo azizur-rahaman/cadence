@@ -19,6 +19,7 @@ import { MeetingSummary } from "@/components/meeting/MeetingSummary";
 import { MeetingTimer } from "@/components/meeting/MeetingTimer";
 import { IssuesSection } from "@/components/sections/IssuesSection";
 import { ScorecardSection } from "@/components/sections/ScorecardSection";
+import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -30,7 +31,6 @@ import {
   joinMeeting,
 } from "@/lib/api";
 import { useMeetingSocket, type MeetingWsEvent } from "@/lib/ws";
-import { cn } from "@/lib/utils";
 import { useSession } from "@/providers/AppProviders";
 
 export default function LiveMeetingPage({
@@ -111,10 +111,10 @@ export default function LiveMeetingPage({
 
   if (isLoadingSession || meetingQuery.isLoading) {
     return (
-      <main className="mx-auto max-w-[1440px] px-4 py-8 sm:px-8">
-        <Card className="animate-pulse">
-          <div className="h-6 w-64 rounded bg-surface-secondary" />
-          <div className="mt-4 h-48 w-full rounded bg-surface-secondary" />
+      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-8">
+        <Card className="animate-pulse p-5">
+          <div className="h-6 w-64 rounded-sm bg-surface-hovered" />
+          <div className="mt-4 h-48 w-full rounded-sm bg-surface-hovered" />
         </Card>
       </main>
     );
@@ -124,7 +124,7 @@ export default function LiveMeetingPage({
     const err = meetingQuery.error;
     const isApiErr = err instanceof ApiClientError;
     return (
-      <main className="mx-auto max-w-[1440px] px-4 py-8 sm:px-8">
+      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-8">
         <AccessErrorView
           status={isApiErr ? err.status : 500}
           code={isApiErr ? err.code : undefined}
@@ -148,14 +148,14 @@ export default function LiveMeetingPage({
         : "End Meeting";
 
   return (
-    <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-8">
+    <main className="mx-auto max-w-[1400px] px-4 py-5 sm:px-6 lg:px-8">
       {/* Top Meeting Control Bar */}
-      <Card className="p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <Card className="p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B] hover:text-foreground"
+              className="inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs font-medium text-text-subtle transition-colors hover:bg-surface-hovered hover:text-text"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Team Page
@@ -164,7 +164,7 @@ export default function LiveMeetingPage({
             <AgendaBar section={meeting.section} />
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <MeetingTimer
               section={meeting.section}
               timer={meeting.timer}
@@ -198,9 +198,9 @@ export default function LiveMeetingPage({
         </div>
 
         {/* Attendees & Live Sync Row */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 text-xs">
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 text-xs">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 font-semibold text-[#475569]">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-text-subtle">
               <Users className="h-3.5 w-3.5" aria-hidden="true" />
               Attendees ({meeting.attendees.length}):
             </span>
@@ -209,18 +209,14 @@ export default function LiveMeetingPage({
               return (
                 <span
                   key={att.user_id}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-[#F8FAFC] px-2.5 py-0.5 text-xs font-medium text-foreground"
+                  className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-surface-sunken px-2 py-0.5 text-xs font-medium text-text"
                 >
-                  <span
-                    className={cn(
-                      "h-2 w-2 rounded-full",
-                      online ? "bg-[#10B981]" : "bg-[#CBD5E1]",
-                    )}
-                    aria-hidden="true"
-                  />
-                  {att.name}
+                  <Avatar name={att.name} seed={att.user_id} size="xs" online={online} />
+                  <span>{att.name}</span>
                   {att.user_id === meeting.facilitator_id ? (
-                    <span className="text-[10px] font-semibold text-primary">Facilitator</span>
+                    <Badge variant="info" className="ml-0.5 text-[10px]">
+                      Facilitator
+                    </Badge>
                   ) : null}
                 </span>
               );
@@ -243,7 +239,7 @@ export default function LiveMeetingPage({
         </div>
 
         {actionError ? (
-          <p role="alert" className="mt-2 text-xs font-medium text-[#DC2626]">
+          <p role="alert" className="mt-2 text-xs font-medium text-danger-text">
             {actionError}
           </p>
         ) : null}
@@ -253,9 +249,9 @@ export default function LiveMeetingPage({
       {isObserver && meeting.section !== "ended" ? (
         <div
           role="status"
-          className="mt-4 flex items-center gap-2 rounded-lg border border-[#FDE68A] bg-warning-bg px-4 py-2.5 text-xs text-[#92400E]"
+          className="mt-4 flex items-center gap-2 rounded-sm border border-warning-lozenge border-l-4 border-l-warning bg-warning-bg px-3.5 py-2 text-xs text-warning-text"
         >
-          <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <Eye className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
           <span>
             <strong>Observer mode:</strong> You are attending live in read-only mode.
           </span>
@@ -263,7 +259,7 @@ export default function LiveMeetingPage({
       ) : null}
 
       {/* Active Meeting Section Workspace — Reuses ScorecardSection & IssuesSection Identically */}
-      <section className="mt-6">
+      <section className="mt-5">
         {meeting.section === "scorecard" ? (
           <ScorecardSection
             teamId={meeting.team_id}

@@ -64,6 +64,7 @@ export type MeasurableStatus = "on_track" | "off_track" | "pending";
 
 export interface IssueSourceDto {
   measurable_id: string;
+  measurable_name?: string | null;
   week_start: string;
 }
 
@@ -142,6 +143,7 @@ export interface TodoDto {
   done_at: string | null;
   is_overdue: boolean;
   source_issue_id: string | null;
+  source_issue_title?: string | null;
   created_at: string;
   meeting_id: string | null;
 }

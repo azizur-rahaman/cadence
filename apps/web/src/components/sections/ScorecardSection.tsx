@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, CheckCircle2, Clock, Link2, XCircle } from "lucide-react";
+import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import {
@@ -41,20 +42,20 @@ function formatScoreValue(val: number | null): string {
 function statusMeta(status: MeasurableStatus) {
   if (status === "on_track") {
     return {
-      cellClass: "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]",
+      cellClass: "bg-success-bg text-success-text border-success-lozenge",
       label: "On track",
       Icon: CheckCircle2,
     };
   }
   if (status === "off_track") {
     return {
-      cellClass: "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]",
+      cellClass: "bg-danger-bg text-danger-text border-danger-lozenge",
       label: "Off track",
       Icon: XCircle,
     };
   }
   return {
-    cellClass: "bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]",
+    cellClass: "bg-surface-sunken text-text-subtle border-border",
     label: "Pending",
     Icon: Clock,
   };
@@ -160,17 +161,17 @@ export function ScorecardSection({
 
   if (scorecardQuery.isLoading) {
     return (
-      <Card className="animate-pulse">
-        <div className="h-5 w-40 rounded bg-surface-secondary" />
-        <div className="mt-4 h-48 w-full rounded bg-surface-secondary" />
+      <Card className="animate-pulse p-5">
+        <div className="h-5 w-40 rounded-sm bg-surface-hovered" />
+        <div className="mt-4 h-48 w-full rounded-sm bg-surface-hovered" />
       </Card>
     );
   }
 
   if (scorecardQuery.isError) {
     return (
-      <Card className="border-[#FECACA] bg-[#FEF2F2]">
-        <p className="text-sm font-medium text-[#991B1B]">
+      <Card className="border-l-4 border-l-danger bg-danger-bg p-4">
+        <p className="text-sm font-medium text-danger-text">
           Unable to load Scorecard: {scorecardQuery.error.message}
         </p>
       </Card>
@@ -185,10 +186,10 @@ export function ScorecardSection({
   return (
     <Card className="overflow-hidden p-0">
       {/* Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
         <div>
-          <h2 className="text-base font-semibold text-foreground">13-Week Scorecard</h2>
-          <p className="mt-0.5 text-xs text-[#64748B]">
+          <h2 className="text-base font-semibold leading-5 text-text">13-Week Scorecard</h2>
+          <p className="mt-0.5 text-xs text-text-subtlest">
             {readOnly
               ? "Read-only view. Statuses are computed server-side."
               : "Click any cell to enter or update a score. Turn off-track cells into Issues in one click."}
@@ -215,35 +216,38 @@ export function ScorecardSection({
         <div
           role="status"
           className={cn(
-            "flex items-center justify-between border-b px-5 py-2.5 text-xs font-medium",
-            feedback.tone === "success" && "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]",
-            feedback.tone === "info" && "border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]",
-            feedback.tone === "error" && "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]",
+            "flex items-center justify-between border-b border-l-4 px-4 py-2 text-xs font-medium",
+            feedback.tone === "success" &&
+              "border-b-success-lozenge border-l-success bg-success-bg text-success-text",
+            feedback.tone === "info" &&
+              "border-b-info-lozenge border-l-info bg-info-bg text-info-text",
+            feedback.tone === "error" &&
+              "border-b-danger-lozenge border-l-danger bg-danger-bg text-danger-text",
           )}
         >
           <span>{feedback.text}</span>
           <button
             type="button"
             onClick={() => setFeedback(null)}
-            className="ml-4 underline opacity-80 hover:opacity-100"
+            className="ml-4 font-semibold hover:underline"
           >
             Dismiss
           </button>
         </div>
       ) : null}
 
-      {/* Scrollable 13-Week Grid */}
-      <div className="overflow-x-auto">
+      {/* Scrollable 13-Week Compact ADS Table */}
+      <div className="relative w-full max-w-full overflow-x-auto overscroll-x-contain">
         <table className="w-full border-collapse text-left text-xs">
           <thead>
-            <tr className="border-b border-border bg-[#F8FAFC] text-[#475569]">
-              <th className="sticky left-0 z-10 min-w-[200px] border-r border-border bg-[#F8FAFC] px-4 py-3 font-semibold">
+            <tr className="border-b border-border bg-surface-sunken text-text-subtle">
+              <th className="sticky left-0 z-10 min-w-[180px] border-r border-border bg-surface-sunken px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.03em]">
                 Measurable
               </th>
-              <th className="min-w-[110px] border-r border-border px-3 py-3 font-semibold">
+              <th className="min-w-[120px] border-r border-border px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.03em]">
                 Owner
               </th>
-              <th className="min-w-[96px] border-r border-border px-3 py-3 font-semibold">
+              <th className="min-w-[76px] border-r border-border px-2.5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.03em]">
                 Goal
               </th>
               {scorecard.weeks.map((week) => {
@@ -253,17 +257,17 @@ export function ScorecardSection({
                   <th
                     key={week}
                     className={cn(
-                      "min-w-[92px] border-r border-border px-2.5 py-2.5 text-center font-semibold tabular-nums last:border-r-0",
-                      isHighlighted && "bg-[#EEF2FF] text-primary",
+                      "min-w-[84px] border-r border-border px-1.5 py-2 text-center text-[11px] font-semibold tabular-nums last:border-r-0",
+                      isHighlighted && "bg-brand-subtle text-brand",
                     )}
                   >
                     <div>{formatShortWeek(week)}</div>
                     {highlightWeek && week === highlightWeek ? (
-                      <span className="mt-0.5 inline-block rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                      <span className="mt-0.5 inline-block rounded-xs bg-brand px-1 py-px text-[10px] font-bold uppercase text-text-inverse">
                         Review
                       </span>
                     ) : isCurrent ? (
-                      <span className="mt-0.5 inline-block rounded bg-[#E2E8F0] px-1.5 py-0.5 text-[10px] font-medium text-[#475569]">
+                      <span className="mt-0.5 inline-block rounded-xs bg-surface-pressed px-1 py-px text-[10px] font-bold uppercase text-text-subtle">
                         Current
                       </span>
                     ) : null}
@@ -274,15 +278,18 @@ export function ScorecardSection({
           </thead>
           <tbody className="divide-y divide-border">
             {scorecard.measurables.map((row) => (
-              <tr key={row.id} className="group hover:bg-[#FAFAFC]">
-                <td className="sticky left-0 z-10 border-r border-border bg-white px-4 py-3 group-hover:bg-[#FAFAFC]">
-                  <div className="font-medium text-foreground">{row.name}</div>
-                  <div className="mt-0.5 text-[11px] text-[#64748B]">{row.unit}</div>
+              <tr key={row.id} className="group transition-colors hover:bg-surface-hovered">
+                <td className="sticky left-0 z-10 border-r border-border bg-surface px-3 py-2 group-hover:bg-surface-hovered">
+                  <div className="text-sm font-medium leading-5 text-text">{row.name}</div>
+                  <div className="text-[11px] text-text-subtlest">{row.unit}</div>
                 </td>
-                <td className="border-r border-border px-3 py-3 text-[#475569]">
-                  {row.owner_name}
+                <td className="border-r border-border px-3 py-2 text-text-subtle">
+                  <div className="flex items-center gap-1.5">
+                    <Avatar name={row.owner_name} seed={row.owner_id} size="xs" />
+                    <span className="truncate">{row.owner_name}</span>
+                  </div>
                 </td>
-                <td className="border-r border-border px-3 py-3 font-medium tabular-nums text-foreground">
+                <td className="border-r border-border px-2.5 py-2 font-semibold tabular-nums text-text">
                   {row.goal.label}
                 </td>
                 {row.cells.map((cell) => {
@@ -301,13 +308,13 @@ export function ScorecardSection({
                     <td
                       key={cell.week_start}
                       className={cn(
-                        "border-r border-border p-1.5 text-center align-top last:border-r-0",
-                        isHighlighted && "bg-[#EEF2FF]/40",
+                        "border-r border-border p-1 text-center align-middle last:border-r-0",
+                        isHighlighted && "bg-brand-subtle/40",
                       )}
                     >
                       <div
                         className={cn(
-                          "flex min-h-[54px] flex-col items-center justify-center rounded-md border px-1.5 py-1 transition-colors",
+                          "relative flex min-h-[44px] flex-col items-center justify-center rounded-xs border px-1 py-1 transition-colors duration-150",
                           meta.cellClass,
                           !readOnly && !isEditing && "cursor-pointer hover:brightness-95",
                         )}
@@ -335,7 +342,7 @@ export function ScorecardSection({
                                 setEditingCell(null);
                               }
                             }}
-                            className="w-16 rounded border border-primary bg-white px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                            className="ads-input h-6 w-14 px-1 text-center text-xs font-semibold tabular-nums"
                           />
                         ) : (
                           <>
@@ -347,12 +354,12 @@ export function ScorecardSection({
                           </>
                         )}
 
-                        {/* Off-track Make it an Issue / Linked badge */}
+                        {/* Off-track Make it an Issue / Linked lozenge */}
                         {cell.status === "off_track" && !isEditing ? (
                           cell.unsolved_issue_id ? (
                             <span
                               title={`Linked to unsolved Issue ${cell.unsolved_issue_id}`}
-                              className="mt-1 inline-flex items-center gap-0.5 rounded bg-white/80 px-1.5 py-0.5 text-[10px] font-medium text-[#991B1B]"
+                              className="mt-0.5 inline-flex items-center gap-0.5 rounded-xs bg-surface/90 px-1 py-px text-[10px] font-bold uppercase text-danger-text"
                             >
                               <Link2 className="h-2.5 w-2.5" aria-hidden="true" />
                               Issue
@@ -368,7 +375,7 @@ export function ScorecardSection({
                                   weekStart: cell.week_start,
                                 });
                               }}
-                              className="mt-1 inline-flex items-center gap-0.5 rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#991B1B] shadow-sm ring-1 ring-[#FCA5A5] transition-colors hover:bg-[#991B1B] hover:text-white disabled:opacity-50"
+                              className="mt-0.5 inline-flex items-center gap-0.5 whitespace-nowrap rounded-xs bg-surface px-1.5 py-px text-[10px] font-semibold text-danger-text ring-1 ring-danger-lozenge transition-colors hover:bg-danger hover:text-text-inverse hover:ring-danger disabled:opacity-50"
                             >
                               <AlertCircle className="h-2.5 w-2.5" aria-hidden="true" />
                               {isMakingIssue ? "..." : "Make Issue"}

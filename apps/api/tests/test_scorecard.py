@@ -173,8 +173,13 @@ def test_make_issue_from_measurable_dedup_solved_recreate_and_validation(
     assert existing.status_code == 200
     assert existing.json()["data"]["created"] is False
     assert existing.json()["data"]["issue"]["id"] == "i5"
+    assert existing.json()["data"]["issue"]["source"] == {
+        "measurable_id": "m1",
+        "measurable_name": "New deals closed",
+        "week_start": "2026-11-02",
+    }
 
-    # Previously solved i6 on (m4, 2026-10-26) -> 201 Created with new Issue
+    # Previously solved i6 on (m4, 2026-10-26) -> 201 Created with new Issue owned by clicker (u2)
     recreated = api_client.post(
         "/api/v1/teams/team_lead/issues/from-measurable",
         headers=headers,
@@ -184,8 +189,13 @@ def test_make_issue_from_measurable_dedup_solved_recreate_and_validation(
     new_issue = recreated.json()["data"]["issue"]
     assert recreated.json()["data"]["created"] is True
     assert new_issue["id"] != "i6"
+    assert new_issue["owner_id"] == "u2"
     assert new_issue["title"] == "Payroll runs, week of Oct 26"
-    assert new_issue["source"] == {"measurable_id": "m4", "week_start": "2026-10-26"}
+    assert new_issue["source"] == {
+        "measurable_id": "m4",
+        "measurable_name": "Payroll runs",
+        "week_start": "2026-10-26",
+    }
 
     # On-track cell rejected with 422
     on_track = api_client.post(

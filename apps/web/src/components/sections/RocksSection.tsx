@@ -11,6 +11,7 @@ import {
   Target,
   XCircle,
 } from "lucide-react";
+import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { fetchRocks } from "@/lib/api";
@@ -48,17 +49,17 @@ export function RocksSection({ teamId }: RocksSectionProps) {
 
   if (rocksQuery.isLoading) {
     return (
-      <Card className="animate-pulse">
-        <div className="h-5 w-40 rounded bg-surface-secondary" />
-        <div className="mt-4 h-40 w-full rounded bg-surface-secondary" />
+      <Card className="animate-pulse p-5">
+        <div className="h-5 w-40 rounded-sm bg-surface-hovered" />
+        <div className="mt-4 h-40 w-full rounded-sm bg-surface-hovered" />
       </Card>
     );
   }
 
   if (rocksQuery.isError) {
     return (
-      <Card className="border-[#FECACA] bg-[#FEF2F2]">
-        <p className="text-sm font-medium text-[#991B1B]">
+      <Card className="border-l-4 border-l-danger bg-danger-bg p-4">
+        <p className="text-sm font-medium text-danger-text">
           Unable to load Rocks: {rocksQuery.error.message}
         </p>
       </Card>
@@ -70,25 +71,23 @@ export function RocksSection({ teamId }: RocksSectionProps) {
 
   return (
     <Card className="overflow-hidden p-0">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-base font-semibold text-foreground">Quarterly Rocks</h2>
+            <h2 className="text-base font-semibold leading-5 text-text">Quarterly Rocks</h2>
             <Badge variant="info">{data.quarter}</Badge>
           </div>
-          <p className="mt-0.5 text-xs text-[#64748B]">
+          <p className="mt-0.5 text-xs text-text-subtlest">
             Read-only 90-day priorities. Status and progress % are computed server-side from
             Milestones.
           </p>
         </div>
-        <Badge variant="neutral" className="tabular-nums">
-          {data.items.length} Rocks
-        </Badge>
+        <Badge appearance="counter">{data.items.length} Rocks</Badge>
       </div>
 
       <ul className="divide-y divide-border">
         {data.items.length === 0 ? (
-          <li className="px-5 py-8 text-center text-sm text-[#64748B]">
+          <li className="px-4 py-8 text-center text-sm text-text-subtlest">
             No Rocks scheduled for {data.quarter}.
           </li>
         ) : (
@@ -99,9 +98,12 @@ export function RocksSection({ teamId }: RocksSectionProps) {
             const hasMilestones = rock.milestones.length > 0;
 
             return (
-              <li key={rock.id} className="px-5 py-4">
+              <li
+                key={rock.id}
+                className="px-4 py-3 transition-colors duration-150 hover:bg-surface-hovered"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                  <div className="flex min-w-0 flex-1 items-start gap-2">
                     <button
                       type="button"
                       disabled={!hasMilestones}
@@ -109,47 +111,56 @@ export function RocksSection({ teamId }: RocksSectionProps) {
                       aria-label={`Toggle milestones for ${rock.title}`}
                       onClick={() => toggleExpand(rock.id)}
                       className={cn(
-                        "mt-0.5 shrink-0 text-[#64748B]",
-                        hasMilestones ? "hover:text-foreground" : "opacity-30",
+                        "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-xs text-text-subtle transition-colors",
+                        hasMilestones ? "hover:bg-neutral-alpha hover:text-text" : "opacity-30",
                       )}
                     >
                       {expanded ? (
-                        <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                        <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                       ) : (
-                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                        <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                       )}
                     </button>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Target className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                        <span className="text-sm font-medium text-foreground">{rock.title}</span>
+                        <Target className="h-4 w-4 shrink-0 text-discovery" aria-hidden="true" />
+                        <span className="font-mono text-xs text-text-subtlest">
+                          {rock.id.toUpperCase()}
+                        </span>
+                        <span className="text-sm font-medium text-text">{rock.title}</span>
                       </div>
-                      <p className="mt-0.5 text-xs text-[#64748B]">
-                        Owner: {rock.owner_name} ·{" "}
-                        {hasMilestones
-                          ? `${rock.milestones.length} milestones`
-                          : "No milestones"}
-                      </p>
+                      <div className="mt-1 flex items-center gap-2 text-xs text-text-subtlest">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Avatar name={rock.owner_name} seed={rock.owner_id} size="xs" />
+                          {rock.owner_name}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          {hasMilestones
+                            ? `${rock.milestones.length} milestones`
+                            : "No milestones"}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-4">
-                    {/* Progress Bar */}
+                    {/* Thin 4px ADS Progress Bar */}
                     <div className="flex w-36 items-center gap-2">
-                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#E2E8F0]">
+                      <div className="h-1 flex-1 overflow-hidden rounded-full bg-surface-pressed">
                         <div
                           className={cn(
-                            "h-full rounded-full transition-all",
+                            "h-full rounded-full transition-all duration-200",
                             rock.status === "off_track"
-                              ? "bg-[#DC2626]"
+                              ? "bg-danger"
                               : rock.status === "complete"
-                                ? "bg-primary"
-                                : "bg-[#059669]",
+                                ? "bg-brand"
+                                : "bg-success",
                           )}
                           style={{ width: `${rock.progress_percent}%` }}
                         />
                       </div>
-                      <span className="w-9 text-right text-xs font-semibold tabular-nums text-foreground">
+                      <span className="w-9 text-right text-xs font-semibold tabular-nums text-text">
                         {rock.progress_percent}%
                       </span>
                     </div>
@@ -163,27 +174,27 @@ export function RocksSection({ teamId }: RocksSectionProps) {
 
                 {/* Expandable Milestones */}
                 {expanded && hasMilestones ? (
-                  <ul className="mt-3 ml-7 space-y-1.5 border-l-2 border-border pl-4">
+                  <ul className="mt-2.5 ml-7 space-y-1 border-l-2 border-border pl-3.5">
                     {rock.milestones.map((ms) => (
                       <li
                         key={ms.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-[#F8FAFC] px-3 py-2 text-xs"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xs bg-surface-sunken px-3 py-1.5 text-xs"
                       >
                         <div className="flex items-center gap-2">
                           {ms.done ? (
                             <CheckCircle2
-                              className="h-3.5 w-3.5 shrink-0 text-[#059669]"
+                              className="h-3.5 w-3.5 shrink-0 text-success"
                               aria-hidden="true"
                             />
                           ) : (
                             <Circle
-                              className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]"
+                              className="h-3.5 w-3.5 shrink-0 text-text-disabled"
                               aria-hidden="true"
                             />
                           )}
                           <span
                             className={cn(
-                              "font-medium text-foreground",
+                              "font-medium text-text",
                               ms.done && "line-through opacity-75",
                             )}
                           >
@@ -191,7 +202,9 @@ export function RocksSection({ teamId }: RocksSectionProps) {
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="tabular-nums text-[#64748B]">Due {ms.due_date}</span>
+                          <span className="tabular-nums text-text-subtlest">
+                            Due {ms.due_date}
+                          </span>
                           {ms.is_past_due ? (
                             <Badge variant="danger">
                               <AlertTriangle className="h-3 w-3" aria-hidden="true" />
