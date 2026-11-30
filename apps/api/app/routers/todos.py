@@ -24,7 +24,7 @@ from app.dto import (
     ok,
 )
 from app.errors import AppError
-from app.models import Company, Todo, User
+from app.models import Company, Issue, Todo, User
 from app.rules import (
     TodoRecord,
     compute_todo_completion_for_week,
@@ -38,7 +38,13 @@ from app.rules import (
 router = APIRouter(tags=["To-Dos"])
 
 
-def _todo_to_dto(todo: Todo, owner_name: str, *, overdue: bool) -> TodoDto:
+def _todo_to_dto(
+    todo: Todo,
+    owner_name: str,
+    *,
+    overdue: bool,
+    source_issue_title: str | None = None,
+) -> TodoDto:
     return TodoDto(
         id=todo.id,
         team_id=todo.team_id,
@@ -49,6 +55,7 @@ def _todo_to_dto(todo: Todo, owner_name: str, *, overdue: bool) -> TodoDto:
         done_at=todo.done_at,
         is_overdue=overdue,
         source_issue_id=todo.source_issue_id,
+        source_issue_title=source_issue_title,
         created_at=todo.created_at,
         meeting_id=todo.meeting_id,
     )
@@ -82,6 +89,15 @@ def list_team_todos(
             for u in db.execute(select(User).where(User.id.in_(owner_ids))).scalars().all()
         }
         if owner_ids
+        else {}
+    )
+    source_issue_ids = {t.source_issue_id for t in rows if t.source_issue_id is not None}
+    issue_titles = (
+        {
+            i.id: i.title
+            for i in db.execute(select(Issue).where(Issue.id.in_(source_issue_ids))).scalars().all()
+        }
+        if source_issue_ids
         else {}
     )
 
@@ -121,7 +137,18 @@ def list_team_todos(
         )
         if overdue:
             overdue_count += 1
-        items.append(_todo_to_dto(t, owners.get(t.owner_id, t.owner_id), overdue=overdue))
+        items.append(
+            _todo_to_dto(
+                t,
+                owners.get(t.owner_id, t.owner_id),
+                overdue=overdue,
+                source_issue_title=(
+                    issue_titles.get(t.source_issue_id)
+                    if t.source_issue_id is not None
+                    else None
+                ),
+            )
+        )
 
     payload = TodoListDto(
         team_id=ctx.team.id,
@@ -181,4 +208,10 @@ def toggle_todo_done(
 
     owner = db.get(User, todo.owner_id)
     owner_name = owner.name if owner is not None else todo.owner_id
-    return ok(_todo_to_dto(todo, owner_name, overdue=overdue), request=request, clock=clock)
+    source_issue = db.get(Issue, todo.source_issue_id) if todo.source_issue_id is not None else None
+    source_issue_title = source_issue.title if source_issue is not None else None
+    return ok(
+        _todo_to_dto(todo, owner_name, overdue=overdue, source_issue_title=source_issue_title),
+        request=request,
+        clock=clock,
+    )

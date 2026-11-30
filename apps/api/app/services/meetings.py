@@ -247,6 +247,16 @@ def build_meeting_state_dto(
         )
         for r in rating_rows
     ]
+    source_issue_ids = {t.source_issue_id for t in todo_rows if t.source_issue_id is not None}
+    issue_titles = (
+        {
+            i.id: i.title
+            for i in db.execute(select(Issue).where(Issue.id.in_(source_issue_ids))).scalars().all()
+        }
+        if source_issue_ids
+        else {}
+    )
+
     todos_created = [
         TodoDto(
             id=t.id,
@@ -261,6 +271,11 @@ def build_meeting_state_dto(
                 today=today,
             ),
             source_issue_id=t.source_issue_id,
+            source_issue_title=(
+                issue_titles.get(t.source_issue_id)
+                if t.source_issue_id is not None
+                else None
+            ),
             created_at=t.created_at,
             meeting_id=t.meeting_id,
         )

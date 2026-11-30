@@ -71,8 +71,40 @@ def main() -> int:
             ],
         ),
     ]
-    if api_ok and web_ok and (ROOT / "e2e" / "node_modules").exists():
-        results.append(run_step("Playwright 2-Browser E2E", ["npm", "test"], cwd=ROOT / "e2e"))
+    if api_ok and web_ok:
+        e2e_dir = ROOT / "e2e"
+        if not (e2e_dir / "node_modules").exists():
+            install_env = os.environ.copy()
+            if sys.platform == "darwin" and Path("/Applications/Google Chrome.app").exists():
+                install_env["PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD"] = "1"
+            subprocess.run(
+                ["npm", "ci", "--no-audit", "--no-fund"],
+                cwd=e2e_dir,
+                env=install_env,
+                check=True,
+            )
+            if not (
+                sys.platform == "darwin" and Path("/Applications/Google Chrome.app").exists()
+            ):
+                subprocess.run(["npx", "playwright", "install", "chromium"], cwd=e2e_dir, check=True)
+        results.append(run_step("Playwright 2-Browser E2E", ["npm", "test"], cwd=e2e_dir))
+        # Reset live DB back to clean seeded state after E2E mutations
+        subprocess.run(
+            [
+                "bash",
+                "-c",
+                "docker compose run --rm -T api python -c \""
+                "from sqlalchemy import text; from app.db import SessionLocal; "
+                "from app.cli.seed import seed_database; "
+                "db = SessionLocal(); "
+                "db.execute(text('TRUNCATE TABLE meeting_summaries, meeting_ratings, "
+                "meeting_attendees, todos, issues, meetings, milestones, rocks, scores, "
+                "measurables, memberships, users, teams, companies RESTART IDENTITY CASCADE')); "
+                "db.commit(); seed_database(db); db.close()\"",
+            ],
+            cwd=ROOT,
+            check=True,
+        )
 
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     lines = [
@@ -82,10 +114,11 @@ def main() -> int:
         "| --- | --- | ---: |",
     ]
     all_passed = True
-    for name, ok, dt, _ in results:
+    for name, ok, dt, out in results:
         status = "PASS" if ok else "FAIL"
         if not ok:
             all_passed = False
+            print(f"\n--- FAILED: {name} ---\n{out}\n", file=sys.stderr)
         lines.append(f"| {name} | **{status}** | {dt:.2f}s |")
 
     REPORT_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")

@@ -13,7 +13,7 @@ YELLOW := \033[33m
 CYAN   := \033[36m
 RESET  := \033[0m
 
-.PHONY: help up down restart logs status seed report lint typecheck test test-e2e verify run ports
+.PHONY: help up down restart logs status seed report lint typecheck test-api test test-e2e verify run ports
 
 help:
 	@echo ""
@@ -36,9 +36,10 @@ help:
 	@echo -e "${BOLD}Verification & Quality Gates:${RESET}"
 	@echo -e "  ${CYAN}make lint${RESET}       Run ruff static checks on apps/api"
 	@echo -e "  ${CYAN}make typecheck${RESET}  Run TypeScript strict compiler check (tsc --noEmit)"
-	@echo -e "  ${CYAN}make test${RESET}       Run automated test suite unattended (frozen clock)"
+	@echo -e "  ${CYAN}make test-api${RESET}   Run pytest rule/DB/API suite only (frozen clock)"
+	@echo -e "  ${CYAN}make test${RESET}       Run full unattended suite (rules + DB + API + 2-browser E2E)"
 	@echo -e "  ${CYAN}make test-e2e${RESET}   Run two-browser Playwright E2E suite against live stack"
-	@echo -e "  ${CYAN}make verify${RESET}     Compulsory pre-PR gate (lint + typecheck + test)"
+	@echo -e "  ${CYAN}make verify${RESET}     Compulsory pre-PR gate (lint + typecheck + test-api)"
 	@echo -e "  ${CYAN}make ports${RESET}      Check listening status of ports 3000, 8000, 5432"
 	@echo ""
 
@@ -71,22 +72,24 @@ lint:
 
 typecheck:
 	@echo -e "${CYAN}==> Running TypeScript typecheck on apps/web...${RESET}"
-	@cd apps/web && npm run typecheck
+	@cd apps/web && ([ -d node_modules ] || npm ci --no-audit --no-fund) && npm run typecheck
 
-test:
+test-api:
 	@echo -e "${CYAN}==> Running pytest suite (frozen clock: $(APP_NOW))...${RESET}"
 	@docker compose run --rm -e APP_NOW=$(APP_NOW) -e CLOCK_MODE=frozen api pytest -v
 
+test: up
+	@echo -e "${CYAN}==> Running full unattended verification suite (rules, DB, API, E2E)...${RESET}"
+	@APP_NOW=$(APP_NOW) python3 docs/test/run-all.py
+
 test-e2e:
 	@echo -e "${CYAN}==> Running two-browser Playwright E2E suite...${RESET}"
-	@cd e2e && npm test
+	@cd e2e && ([ -d node_modules ] || PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --no-audit --no-fund) && npm test
 
-verify: lint typecheck test
+verify: lint typecheck test-api
 	@echo -e "${GREEN}==> make verify PASSED (0 errors)${RESET}"
 
-run: up
-	@echo -e "${CYAN}==> Running full verification suite (docs/test/run-all.py)...${RESET}"
-	@python3 docs/test/run-all.py
+run: test
 	@echo -e "${GREEN}==> Stack is running: Web http://localhost:3000 | API http://localhost:8000/docs${RESET}"
 
 ports:

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { UserCircle, Users, Video } from "lucide-react";
+import { Video } from "lucide-react";
+import { Avatar } from "@/components/ui/Avatar";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { fetchActiveMeeting, startMeeting } from "@/lib/api";
@@ -52,27 +53,26 @@ export function AppHeader() {
   const activeMeeting = activeMeetingQuery.data ?? null;
 
   return (
-    <header className="sticky top-0 z-30 h-16 border-b border-border bg-surface">
-      <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-8">
-        {/* Left: Brand + Team Switcher */}
-        <div className="flex min-w-0 items-center gap-4">
+    <header className="sticky top-0 z-30 h-header border-b border-border bg-surface">
+      <div className="flex h-full items-center justify-between gap-3 px-4">
+        {/* Left: Product Mark, Team Switcher, and Primary Meeting CTA (Jira Create position) */}
+        <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/"
-            className="flex shrink-0 items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:rounded-md"
+            className="flex shrink-0 items-center gap-2 rounded-sm px-1 py-1 transition-colors hover:bg-surface-hovered"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-sm font-semibold text-white">
+            <span className="flex h-7 w-7 items-center justify-center rounded-sm bg-brand text-xs font-bold tracking-tight text-text-inverse">
               L10
             </span>
-            <div className="hidden sm:block">
-              <span className="text-sm font-semibold tracking-tight text-foreground">Cadence</span>
-              <span className="ml-1.5 text-xs text-[#64748B]">Level 10</span>
+            <div className="hidden items-baseline gap-1.5 sm:flex">
+              <span className="text-sm font-semibold tracking-tight text-text">Cadence</span>
+              <span className="text-xs font-medium text-text-subtlest">Level 10</span>
             </div>
           </Link>
 
           <div className="h-5 w-px bg-border" aria-hidden="true" />
 
           <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 shrink-0 text-[#64748B]" aria-hidden="true" />
             <label htmlFor="team-switcher" className="sr-only">
               Select Team
             </label>
@@ -82,11 +82,11 @@ export function AppHeader() {
               disabled={isLoadingSession || teams.length === 0}
               value={teams.some((t) => t.id === activeTeamId) ? (activeTeamId ?? "") : ""}
               onChange={(e) => setActiveTeamId(e.target.value)}
-              className="h-9 rounded-md border border-border bg-surface px-3 text-sm font-medium text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
+              className="ads-select max-w-[170px] font-medium"
             >
               {!teams.some((t) => t.id === activeTeamId) && activeTeamId ? (
                 <option value="" disabled>
-                  Unauthorized team ({activeTeamId})
+                  Unauthorized ({activeTeamId})
                 </option>
               ) : null}
               {teams.map((team) => (
@@ -96,14 +96,15 @@ export function AppHeader() {
               ))}
             </select>
           </div>
-        </div>
 
-        {/* Right: Live Meeting CTA + Seeded User Switcher */}
-        <div className="flex items-center gap-3">
           {activeMeeting ? (
             <Link href={`/meetings/${activeMeeting.id}`}>
-              <Button variant="primary" size="sm" className="bg-[#059669] hover:bg-[#047857]">
-                <span className="h-2 w-2 rounded-full bg-white" aria-hidden="true" />
+              <Button
+                variant="primary"
+                size="sm"
+                className="bg-success text-text-inverse hover:bg-success-hover"
+              >
+                <span className="h-2 w-2 rounded-full bg-text-inverse" aria-hidden="true" />
                 Join Live Meeting
               </Button>
             </Link>
@@ -124,13 +125,22 @@ export function AppHeader() {
               }
               onClick={() => startMeetingMutation.mutate()}
             >
-              <Video className="h-4 w-4" aria-hidden="true" />
+              <Video className="h-3.5 w-3.5" aria-hidden="true" />
               {startMeetingMutation.isPending ? "Starting..." : "Start Level 10"}
             </Button>
           )}
+        </div>
+
+        {/* Right: Seeded User Switcher + Avatar + Role Lozenge */}
+        <div className="flex shrink-0 items-center gap-2.5">
+          {user ? (
+            <Badge variant={roleBadgeVariant(user.role)} className="hidden md:inline-flex">
+              {formatRoleLabel(user.role)}
+            </Badge>
+          ) : null}
 
           <div className="flex items-center gap-2">
-            <UserCircle className="h-4 w-4 shrink-0 text-[#64748B]" aria-hidden="true" />
+            {user ? <Avatar name={user.name} seed={user.id} size="sm" /> : null}
             <label htmlFor="user-switcher" className="sr-only">
               Switch Seeded User
             </label>
@@ -140,7 +150,7 @@ export function AppHeader() {
               disabled={isLoadingSession || isSwitchingUser || seededUsers.length === 0}
               value={user?.id ?? ""}
               onChange={(e) => void switchUser(e.target.value)}
-              className="h-9 max-w-[200px] rounded-md border border-border bg-surface px-2.5 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
+              className="ads-select max-w-[190px]"
             >
               {seededUsers.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -148,11 +158,6 @@ export function AppHeader() {
                 </option>
               ))}
             </select>
-            {user ? (
-              <Badge variant={roleBadgeVariant(user.role)} className="hidden sm:inline-flex">
-                {formatRoleLabel(user.role)}
-              </Badge>
-            ) : null}
           </div>
         </div>
       </div>

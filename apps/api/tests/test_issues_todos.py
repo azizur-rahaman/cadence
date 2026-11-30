@@ -20,6 +20,12 @@ def test_list_issues_returns_canonical_order_and_solved_list(api_client: TestCli
 
     assert [i["id"] for i in data["unsolved"]] == ["i2", "i1", "i5", "i3", "i4"]
     assert [i["id"] for i in data["solved"]] == ["i6", "i7"]
+    i5 = next(i for i in data["unsolved"] if i["id"] == "i5")
+    assert i5["source"] == {
+        "measurable_id": "m1",
+        "measurable_name": "New deals closed",
+        "week_start": "2026-11-02",
+    }
 
 
 def test_create_update_priority_and_solve_issue_flow(api_client: TestClient) -> None:
@@ -142,6 +148,7 @@ def test_create_todo_from_issue_owner_validation_and_default_due_date(
     assert td["owner_id"] == "u1"
     assert td["due_date"] == "2026-11-18"
     assert td["source_issue_id"] == "i2"
+    assert td["source_issue_title"]
     assert td["is_overdue"] is False
 
     # Admin u1 can own a To-Do on team_sales even without explicit membership
@@ -182,6 +189,8 @@ def test_list_todos_completion_metrics_and_toggle_done_undo(api_client: TestClie
     assert by_id["t12"]["is_overdue"] is True
     assert by_id["t31"]["is_overdue"] is True
     assert by_id["t30"]["is_overdue"] is False
+    assert by_id["t20"]["source_issue_id"] == "i7"
+    assert by_id["t20"]["source_issue_title"]
 
     # Mark overdue t31 done -> done_at set, is_overdue flips False
     done_resp = api_client.patch(
