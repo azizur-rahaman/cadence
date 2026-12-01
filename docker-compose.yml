@@ -27,6 +27,9 @@ services:
       CLOCK_MODE: ${CLOCK_MODE:-live}
       COMPANY_TIMEZONE: ${COMPANY_TIMEZONE:-America/Chicago}
       AUTH_SECRET: ${AUTH_SECRET:-cadence-local-dev-secret-change-me}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
+      AUTH_EXPOSE_DEMO_USERS: ${AUTH_EXPOSE_DEMO_USERS:-true}
+      SEED_DEFAULT_PASSWORD: ${SEED_DEFAULT_PASSWORD:-CadenceDemo!2026}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
     ports:
       - "${API_PORT:-8000}:8000"
@@ -45,9 +48,13 @@ services:
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+        INTERNAL_API_URL: ${INTERNAL_API_URL:-http://api:8000}
+        NEXT_PUBLIC_DEMO_HINTS: ${NEXT_PUBLIC_DEMO_HINTS:-true}
     container_name: cadence-web
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      INTERNAL_API_URL: ${INTERNAL_API_URL:-http://api:8000}
+      NEXT_PUBLIC_DEMO_HINTS: ${NEXT_PUBLIC_DEMO_HINTS:-true}
     ports:
       - "${WEB_PORT:-3000}:3000"
     depends_on:

@@ -43,9 +43,9 @@ make verify                                 # Fast pre-commit gate: ruff + tsc -
 
 ---
 
-## 2. Seeded Personas & Server-Enforced Roles
+## 2. Authentication, Seeded Personas & Server-Enforced Roles
 
-Use the **User Switcher** in the header (backed by `POST /api/v1/auth/login` signed tokens) and **Team Switcher** to verify RBAC. All permissions are enforced server-side (`401` unauthenticated, `403` Observer write/facilitate/rate, `404` non-member team access even by guessed ID).
+Sign in at **`/login`** using email + Argon2id password (local seed default password: `CadenceDemo!2026`, or use the env-gated `NEXT_PUBLIC_DEMO_HINTS=true` helper on `/login`). Sessions issue a 15-minute in-memory JWT access token paired with a rotating `HttpOnly` refresh cookie (`7d` sliding / `30d` absolute, reuse-detection family wipe), Active Sessions revocation & Change Password via the header Account menu, and Next.js Edge middleware + `<AuthGuard>` route protection. All permissions remain strictly enforced server-side (`401` unauthenticated, `403` Observer write/facilitate/rate, `404` non-member team access even by guessed ID).
 
 | Role | Seeded Users | Teams in `seed.json` | Server-Enforced Capabilities |
 | --- | --- | --- | --- |

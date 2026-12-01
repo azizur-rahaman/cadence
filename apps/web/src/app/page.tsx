@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { AccessErrorView } from "@/components/layout/AccessErrorView";
 import { AppSidebar } from "@/components/layout/AppSidebar";
+import { AuthGuard } from "@/components/auth/AuthGuard";
 import { IssuesSection } from "@/components/sections/IssuesSection";
 import { RocksSection } from "@/components/sections/RocksSection";
 import { ScorecardSection } from "@/components/sections/ScorecardSection";
@@ -37,6 +38,14 @@ const SECTION_TABS: Array<{
 ];
 
 export default function TeamPage() {
+  return (
+    <AuthGuard>
+      <TeamPageContent />
+    </AuthGuard>
+  );
+}
+
+function TeamPageContent() {
   const {
     token,
     user,
