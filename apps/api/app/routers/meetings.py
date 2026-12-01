@@ -24,11 +24,11 @@ from app.auth.deps import (
     TeamAccessContext,
     assert_team_read,
     assert_team_write,
-    authenticate_token,
     get_current_user,
     require_team_read,
     require_team_write,
 )
+from app.auth.sessions import consume_ws_ticket
 from app.clock import Clock, get_clock
 from app.db import SessionLocal, get_db
 from app.dto import (
@@ -388,22 +388,23 @@ def get_meeting_summary(
 async def meeting_websocket(
     websocket: WebSocket,
     meeting_id: str,
-    token: str | None = Query(default=None),
+    ticket: str | None = Query(default=None),
 ) -> None:
-    """Real-time meeting WebSocket: authenticates, records attendance, and streams snapshots."""
+    """Real-time meeting WS: consumes single-use ticket, records attendance, streams snapshots."""
     clock_provider = websocket.app.dependency_overrides.get(get_clock, get_clock)
     clock: Clock = clock_provider()
 
     with SessionLocal() as db:
-        try:
-            user = authenticate_token(token, db)
-        except AppError:
-            await websocket.close(code=4401)
-            return
-
         meeting = db.get(Meeting, meeting_id)
         if meeting is None:
             await websocket.close(code=4404)
+            return
+
+        user = consume_ws_ticket(
+            db, raw_ticket=ticket, meeting_id=meeting_id, now=clock.now()
+        )
+        if user is None:
+            await websocket.close(code=4401)
             return
 
         try:

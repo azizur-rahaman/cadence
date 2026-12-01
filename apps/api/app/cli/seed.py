@@ -19,6 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from app.auth.passwords import hash_password
 from app.clock import parse_utc_iso
 from app.config import get_settings
 from app.db import SessionLocal
@@ -118,6 +119,9 @@ def seed_database(db: Session, seed_path: str | Path | None = None) -> dict[str,
         )
 
     # 3. Users
+    settings = get_settings()
+    default_pw_hash = hash_password(settings.seed_default_password)
+    app_now_dt = parse_utc_iso(settings.app_now)
     for u in raw["users"]:
         stmt = pg_insert(User).values(
             id=u["id"],
@@ -125,6 +129,11 @@ def seed_database(db: Session, seed_path: str | Path | None = None) -> dict[str,
             name=u["name"],
             email=u["email"],
             role=u["role"],
+            password_hash=default_pw_hash,
+            is_active=True,
+            password_updated_at=app_now_dt,
+            failed_login_count=0,
+            locked_until=None,
         )
         db.execute(
             stmt.on_conflict_do_update(

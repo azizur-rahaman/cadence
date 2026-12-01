@@ -1,20 +1,27 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { API_BASE_URL } from "./api";
+import { issueWsTicket, WS_BASE_URL } from "./api";
+import { getAccessToken } from "./auth";
 import type { MeetingStateDto } from "./types";
 
 export interface MeetingWsEvent {
-  type: "snapshot" | "attendee_joined" | "state_updated" | "presence_updated" | "workspace_updated" | "pong";
+  type:
+    | "snapshot"
+    | "attendee_joined"
+    | "state_updated"
+    | "presence_updated"
+    | "workspace_updated"
+    | "pong";
   meeting?: MeetingStateDto;
   online_user_ids?: string[];
   scope?: string;
   team_id?: string;
 }
 
-function buildWsUrl(meetingId: string, token: string): string {
-  const base = API_BASE_URL.replace(/^http/, "ws");
-  return `${base}/api/v1/meetings/${encodeURIComponent(meetingId)}/ws?token=${encodeURIComponent(token)}`;
+function buildWsUrl(meetingId: string, ticket: string): string {
+  const base = WS_BASE_URL.replace(/^http/, "ws");
+  return `${base}/api/v1/meetings/${encodeURIComponent(meetingId)}/ws?ticket=${encodeURIComponent(ticket)}`;
 }
 
 export function useMeetingSocket(params: {
@@ -28,6 +35,8 @@ export function useMeetingSocket(params: {
   const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
 
   useEffect(() => {
     if (!enabled || !token || !meetingId) {
@@ -40,9 +49,25 @@ export function useMeetingSocket(params: {
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let attempt = 0;
 
-    function connect() {
-      if (cancelled || !token) return;
-      const ws = new WebSocket(buildWsUrl(meetingId, token));
+    async function connect() {
+      if (cancelled) return;
+      const latestToken = getAccessToken() ?? tokenRef.current;
+      if (!latestToken) return;
+
+      let ticket: string;
+      try {
+        const res = await issueWsTicket(latestToken, meetingId);
+        ticket = res.data.ticket;
+      } catch {
+        if (cancelled) return;
+        const delay = Math.min(4000, 500 * 2 ** attempt);
+        attempt += 1;
+        reconnectTimer = setTimeout(() => void connect(), delay);
+        return;
+      }
+
+      if (cancelled) return;
+      const ws = new WebSocket(buildWsUrl(meetingId, ticket));
       socket = ws;
 
       ws.onopen = () => {
@@ -71,7 +96,7 @@ export function useMeetingSocket(params: {
         if (ev.code === 4401 || ev.code === 4404) return;
         const delay = Math.min(4000, 500 * 2 ** attempt);
         attempt += 1;
-        reconnectTimer = setTimeout(connect, delay);
+        reconnectTimer = setTimeout(() => void connect(), delay);
       };
 
       ws.onerror = () => {
@@ -79,7 +104,7 @@ export function useMeetingSocket(params: {
       };
     }
 
-    connect();
+    void connect();
 
     return () => {
       cancelled = true;

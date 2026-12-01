@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Text, text
+from datetime import datetime
+
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -37,6 +39,10 @@ class User(Base):
         CheckConstraint("length(btrim(name)) > 0", name="users_name_non_empty"),
         CheckConstraint("length(btrim(email)) > 0", name="users_email_non_empty"),
         CheckConstraint("role IN ('admin', 'team_member', 'observer')", name="users_role_valid"),
+        CheckConstraint(
+            "length(btrim(password_hash)) > 0", name="users_password_hash_non_empty"
+        ),
+        CheckConstraint("failed_login_count >= 0", name="users_failed_login_non_negative"),
         Index("uq_users_email_lower", text("lower(email)"), unique=True),
     )
 
@@ -47,6 +53,15 @@ class User(Base):
     name: Mapped[str] = mapped_column(Text, nullable=False)
     email: Mapped[str] = mapped_column(Text, nullable=False)
     role: Mapped[str] = mapped_column(Text, nullable=False)
+    password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    password_updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    failed_login_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Membership(Base):

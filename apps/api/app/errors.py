@@ -21,6 +21,7 @@ STATUS_TO_CODE: dict[int, str] = {
     405: "METHOD_NOT_ALLOWED",
     409: "CONFLICT",
     422: "VALIDATION_ERROR",
+    429: "RATE_LIMITED",
     500: "INTERNAL_ERROR",
 }
 
@@ -34,12 +35,14 @@ class AppError(Exception):
         code: str,
         message: str,
         fields: dict[str, str] | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.code = code
         self.message = message
         self.fields = fields
+        self.headers = headers
 
 
 def _resolve_clock(request: Request) -> Clock:
@@ -54,6 +57,7 @@ def _error_json_response(
     code: str,
     message: str,
     fields: dict[str, str] | None = None,
+    headers: dict[str, str] | None = None,
 ) -> JSONResponse:
     clock = _resolve_clock(request)
     envelope = ApiErrorResponse(
@@ -61,10 +65,13 @@ def _error_json_response(
         error=ErrorDetailDto(code=code, message=message, fields=fields),
         meta=build_meta(request, clock),
     )
+    merged_headers = {REQUEST_ID_HEADER: get_request_id(request)}
+    if headers:
+        merged_headers.update(headers)
     return JSONResponse(
         status_code=status_code,
         content=envelope.model_dump(exclude_none=True),
-        headers={REQUEST_ID_HEADER: get_request_id(request)},
+        headers=merged_headers,
     )
 
 
@@ -89,6 +96,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             code=exc.code,
             message=exc.message,
             fields=exc.fields,
+            headers=exc.headers,
         )
 
     @app.exception_handler(RequestValidationError)

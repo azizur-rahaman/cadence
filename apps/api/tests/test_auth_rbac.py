@@ -9,13 +9,29 @@ from sqlalchemy.orm import Session
 
 from app.auth.deps import TeamAccessContext, assert_eligible_team_owner, require_team_write
 from app.clock import Clock, FrozenClock, get_clock
+from app.config import get_settings
 from app.dto import ApiResponse, ok
 from app.errors import AppError
 from app.main import create_app
 
+USER_EMAILS = {
+    "u1": "avery@acme.test",
+    "u2": "blake@acme.test",
+    "u3": "casey@acme.test",
+    "u4": "dana@acme.test",
+    "u5": "ellis@acme.test",
+    "u6": "finley@acme.test",
+    "u7": "gray@acme.test",
+    "u8": "harper@acme.test",
+    "u9": "indy@acme.test",
+}
+
 
 def _login_headers(client: TestClient, user_id: str) -> dict[str, str]:
-    res = client.post("/api/v1/auth/login", json={"user_id": user_id})
+    res = client.post(
+        "/api/v1/auth/login",
+        json={"email": USER_EMAILS[user_id], "password": "CadenceDemo!2026"},
+    )
     assert res.status_code == 200
     body = res.json()
     assert body["success"] is True
@@ -23,9 +39,15 @@ def _login_headers(client: TestClient, user_id: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_list_seeded_users_and_login_by_id_or_case_insensitive_email(
-    api_client: TestClient,
+def test_login_by_case_insensitive_email_and_demo_users_flag(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # /auth/users disabled by default in production config
+    monkeypatch.setattr(get_settings(), "auth_expose_demo_users", False)
+    hidden_res = api_client.get("/api/v1/auth/users")
+    assert hidden_res.status_code == 404
+
+    monkeypatch.setattr(get_settings(), "auth_expose_demo_users", True)
     users_res = api_client.get("/api/v1/auth/users", headers={"X-Request-Id": "req_users_1"})
     assert users_res.status_code == 200
     assert users_res.headers["X-Request-Id"] == "req_users_1"
@@ -47,17 +69,17 @@ def test_list_seeded_users_and_login_by_id_or_case_insensitive_email(
         "u9",
     ]
 
-    by_id = api_client.post("/api/v1/auth/login", json={"user_id": "u2"})
-    assert by_id.status_code == 200
-    body = by_id.json()
+    by_email = api_client.post(
+        "/api/v1/auth/login",
+        json={"email": "BLAKE@ACME.TEST", "password": "CadenceDemo!2026"},
+    )
+    assert by_email.status_code == 200
+    body = by_email.json()
     assert body["success"] is True
     assert body["data"]["token_type"] == "bearer"
+    assert body["data"]["expires_in"] == 900
     assert body["data"]["user"]["id"] == "u2"
     assert sorted(t["id"] for t in body["data"]["user"]["teams"]) == ["team_lead", "team_sales"]
-
-    by_email = api_client.post("/api/v1/auth/login", json={"email": "BLAKE@ACME.TEST"})
-    assert by_email.status_code == 200
-    assert by_email.json()["data"]["user"]["id"] == "u2"
 
 
 def test_login_validation_and_invalid_credentials_error_envelope(api_client: TestClient) -> None:
@@ -77,14 +99,16 @@ def test_login_validation_and_invalid_credentials_error_envelope(api_client: Tes
     }
 
     unknown_res = api_client.post(
-        "/api/v1/auth/login", json={"user_id": "u999"}, headers={"X-Request-Id": "req_err_401"}
+        "/api/v1/auth/login",
+        json={"email": "nobody@acme.test", "password": "CadenceDemo!2026"},
+        headers={"X-Request-Id": "req_err_401"},
     )
     assert unknown_res.status_code == 401
     assert unknown_res.json() == {
         "success": False,
         "error": {
             "code": "INVALID_CREDENTIALS",
-            "message": "Unknown user.",
+            "message": "Invalid email or password.",
         },
         "meta": {
             "request_id": "req_err_401",

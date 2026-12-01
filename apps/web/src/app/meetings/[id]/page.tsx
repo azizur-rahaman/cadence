@@ -13,6 +13,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { AccessErrorView } from "@/components/layout/AccessErrorView";
+import { AuthGuard } from "@/components/auth/AuthGuard";
 import { AgendaBar } from "@/components/meeting/AgendaBar";
 import { ConcludeSection } from "@/components/meeting/ConcludeSection";
 import { MeetingSummary } from "@/components/meeting/MeetingSummary";
@@ -34,6 +35,18 @@ import { useMeetingSocket, type MeetingWsEvent } from "@/lib/ws";
 import { useSession } from "@/providers/AppProviders";
 
 export default function LiveMeetingPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <AuthGuard>
+      <LiveMeetingContent params={params} />
+    </AuthGuard>
+  );
+}
+
+function LiveMeetingContent({
   params,
 }: {
   params: Promise<{ id: string }>;
