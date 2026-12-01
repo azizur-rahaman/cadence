@@ -26,6 +26,7 @@ class ScoreCellDto(BaseModel):
     week_start: str
     value: float | None
     status: MeasurableStatusDto
+    version: int | None = None
     unsolved_issue_id: str | None = None
 
 
@@ -50,6 +51,11 @@ class ScorecardResponseDto(BaseModel):
 
 class UpsertScoreRequestDto(BaseModel):
     value: Decimal = Field(..., description="Numeric score value for the measurable and week.")
+    expected_version: int | None = Field(
+        default=None,
+        ge=0,
+        description="Optional OCC version (0 expects insert, >=1 expects update).",
+    )
 
     @field_validator("value")
     @classmethod
@@ -64,6 +70,7 @@ class UpsertScoreResponseDto(BaseModel):
     week_start: str
     value: float
     status: MeasurableStatusDto
+    version: int = 1
     unsolved_issue_id: str | None = None
 
 

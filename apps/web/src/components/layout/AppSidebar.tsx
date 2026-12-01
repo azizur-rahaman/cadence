@@ -2,7 +2,6 @@
 
 import type { ComponentType } from "react";
 import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
-import { Avatar } from "@/components/ui/Avatar";
 import { cn } from "@/lib/utils";
 
 export interface SidebarItem<T extends string> {
@@ -12,8 +11,6 @@ export interface SidebarItem<T extends string> {
 }
 
 interface AppSidebarProps<T extends string> {
-  teamId: string;
-  teamName: string;
   items: Array<SidebarItem<T>>;
   activeId: T;
   onSelect: (id: T) => void;
@@ -24,8 +21,6 @@ interface AppSidebarProps<T extends string> {
 }
 
 export function AppSidebar<T extends string>({
-  teamId,
-  teamName,
   items,
   activeId,
   onSelect,
@@ -36,22 +31,6 @@ export function AppSidebar<T extends string>({
 }: AppSidebarProps<T>) {
   const navContent = (isCompact: boolean) => (
     <div className="flex h-full flex-col">
-      {/* Workspace Header */}
-      <div
-        className={cn(
-          "flex items-center gap-2.5 border-b border-border px-3 py-3.5",
-          isCompact && "justify-center px-2",
-        )}
-      >
-        <Avatar name={teamName} seed={teamId} size="md" shape="square" />
-        {!isCompact ? (
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-semibold leading-5 text-text">{teamName}</div>
-            <div className="truncate text-xs leading-4 text-text-subtlest">Level 10 Team</div>
-          </div>
-        ) : null}
-      </div>
-
       {/* Primary Section Navigation */}
       <div className="flex-1 overflow-y-auto px-2 py-3">
         {!isCompact ? (

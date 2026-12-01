@@ -2,11 +2,20 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Link2, Square } from "lucide-react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Link2,
+  Square,
+} from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { ApiClientError, fetchTodos, toggleTodoDone } from "@/lib/api";
+import { ApiClientError, fetchTodos, makeIssueFromTodo, toggleTodoDone } from "@/lib/api";
 import { cn, formatCompanyDateTime } from "@/lib/utils";
 import { useSession } from "@/providers/AppProviders";
 
@@ -21,7 +30,10 @@ export function TodosSection({ teamId, readOnly = false, onMutated }: TodosSecti
   const queryClient = useQueryClient();
 
   const [showCompleted, setShowCompleted] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{
+    tone: "success" | "info" | "error";
+    text: string;
+  } | null>(null);
 
   const todosQuery = useQuery({
     queryKey: ["todos", teamId, user?.id],
@@ -33,12 +45,37 @@ export function TodosSection({ teamId, readOnly = false, onMutated }: TodosSecti
     mutationFn: async (vars: { todoId: string; done: boolean }) =>
       (await toggleTodoDone(token!, vars.todoId, vars.done)).data,
     onSuccess: () => {
-      setErrorMsg(null);
+      setFeedback(null);
       void queryClient.invalidateQueries({ queryKey: ["todos", teamId] });
       onMutated?.();
     },
     onError: (err) => {
-      setErrorMsg(err instanceof ApiClientError ? err.message : "Failed to update To-Do.");
+      setFeedback({
+        tone: "error",
+        text: err instanceof ApiClientError ? err.message : "Failed to update To-Do.",
+      });
+    },
+  });
+
+  const makeIssueMutation = useMutation({
+    mutationFn: async (todoId: string) =>
+      (await makeIssueFromTodo(token!, teamId, todoId)).data,
+    onSuccess: (res) => {
+      setFeedback({
+        tone: res.created ? "success" : "info",
+        text: res.created
+          ? `Created Issue: "${res.issue.title}"`
+          : `Already linked to unsolved Issue: "${res.issue.title}"`,
+      });
+      void queryClient.invalidateQueries({ queryKey: ["todos", teamId] });
+      void queryClient.invalidateQueries({ queryKey: ["issues", teamId] });
+      onMutated?.();
+    },
+    onError: (err) => {
+      setFeedback({
+        tone: "error",
+        text: err instanceof ApiClientError ? err.message : "Failed to escalate To-Do.",
+      });
     },
   });
 
@@ -109,21 +146,29 @@ export function TodosSection({ teamId, readOnly = false, onMutated }: TodosSecti
         </div>
       </div>
 
-      {errorMsg ? (
+      {feedback ? (
         <div
-          role="alert"
-          className="border-b border-danger-lozenge border-l-4 border-l-danger bg-danger-bg px-4 py-2 text-xs font-medium text-danger-text"
+          role={feedback.tone === "error" ? "alert" : "status"}
+          className={cn(
+            "border-b border-l-4 px-4 py-2 text-xs font-medium",
+            feedback.tone === "error"
+              ? "border-danger-lozenge border-l-danger bg-danger-bg text-danger-text"
+              : feedback.tone === "info"
+                ? "border-info-lozenge border-l-info bg-info-bg text-info-text"
+                : "border-success-lozenge border-l-success bg-success-bg text-success-text",
+          )}
         >
-          {errorMsg}
+          {feedback.text}
         </div>
       ) : null}
 
       {/* Structured Jira-Style Task List Header */}
       {openItems.length > 0 ? (
-        <div className="hidden grid-cols-[1fr_180px_130px] items-center border-b border-border bg-surface-sunken px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.03em] text-text-subtle sm:grid">
+        <div className="hidden grid-cols-[1fr_170px_115px_108px] items-center gap-2 border-b border-border bg-surface-sunken px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.03em] text-text-subtle sm:grid">
           <span>Action Item</span>
           <span>Owner</span>
           <span className="text-right">Due Date</span>
+          <span className="text-right">Escalate</span>
         </div>
       ) : null}
 
@@ -137,7 +182,7 @@ export function TodosSection({ teamId, readOnly = false, onMutated }: TodosSecti
           openItems.map((todo) => (
             <li
               key={todo.id}
-              className="grid grid-cols-1 items-center gap-2 px-4 py-2.5 transition-colors duration-150 hover:bg-surface-hovered sm:grid-cols-[1fr_180px_130px]"
+              className="grid grid-cols-1 items-center gap-2 px-4 py-2.5 transition-colors duration-150 hover:bg-surface-hovered sm:grid-cols-[1fr_170px_115px_108px]"
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <button
@@ -187,6 +232,34 @@ export function TodosSection({ teamId, readOnly = false, onMutated }: TodosSecti
                 )}
               >
                 {todo.due_date}
+              </div>
+
+              <div className="flex justify-start pl-6 sm:justify-end sm:pl-0">
+                {todo.is_overdue ? (
+                  todo.unsolved_issue_id ? (
+                    <Badge
+                      variant="danger"
+                      appearance="subtle"
+                      title={`Linked to unsolved Issue ${todo.unsolved_issue_id}`}
+                    >
+                      <Link2 className="h-3 w-3" aria-hidden="true" />
+                      Issue
+                    </Badge>
+                  ) : !readOnly ? (
+                    <Button
+                      size="compact"
+                      variant="outline"
+                      disabled={
+                        makeIssueMutation.isPending && makeIssueMutation.variables === todo.id
+                      }
+                      onClick={() => makeIssueMutation.mutate(todo.id)}
+                      className="border-danger-lozenge text-danger-text hover:bg-danger hover:text-text-inverse"
+                    >
+                      <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                      Make Issue
+                    </Button>
+                  ) : null
+                ) : null}
               </div>
             </li>
           ))

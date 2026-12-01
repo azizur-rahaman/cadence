@@ -7,6 +7,7 @@ import {
   ChartNoAxesCombined,
   Clock,
   Eye,
+  History,
   ListChecks,
   Menu,
   Target,
@@ -14,11 +15,13 @@ import {
 import { AccessErrorView } from "@/components/layout/AccessErrorView";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { AuthGuard } from "@/components/auth/AuthGuard";
+import { AuditTrailDrawer } from "@/components/sections/AuditTrailDrawer";
 import { IssuesSection } from "@/components/sections/IssuesSection";
 import { RocksSection } from "@/components/sections/RocksSection";
 import { ScorecardSection } from "@/components/sections/ScorecardSection";
 import { TodosSection } from "@/components/sections/TodosSection";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ApiClientError, fetchHealth, fetchTeam } from "@/lib/api";
 import { cn, formatRoleLabel } from "@/lib/utils";
@@ -59,6 +62,7 @@ function TeamPageContent() {
   const [activeTab, setActiveTab] = useState<SectionTab>("scorecard");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
 
   const healthQuery = useQuery({
     queryKey: ["health"],
@@ -116,8 +120,6 @@ function TeamPageContent() {
     <div className="flex min-h-[calc(100vh-var(--header-height))] overflow-x-clip">
       {activeTeamId ? (
         <AppSidebar
-          teamId={activeTeamId}
-          teamName={teamName}
           items={SECTION_TABS}
           activeId={activeTab}
           onSelect={setActiveTab}
@@ -170,6 +172,16 @@ function TeamPageContent() {
                 <Badge variant="info" appearance="subtle">
                   Signed in as {user.name} ({formatRoleLabel(user.role)})
                 </Badge>
+              ) : null}
+              {activeTeamId ? (
+                <Button
+                  size="compact"
+                  variant="outline"
+                  onClick={() => setActivityOpen(true)}
+                >
+                  <History className="h-3.5 w-3.5" aria-hidden="true" />
+                  Activity
+                </Button>
               ) : null}
             </div>
           </div>
@@ -224,11 +236,20 @@ function TeamPageContent() {
             ) : activeTab === "todos" && activeTeamId ? (
               <TodosSection teamId={activeTeamId} readOnly={isObserver} />
             ) : activeTab === "rocks" && activeTeamId ? (
-              <RocksSection teamId={activeTeamId} />
+              <RocksSection teamId={activeTeamId} readOnly={isObserver} />
             ) : null}
           </section>
         </div>
       </main>
+
+      {activeTeamId ? (
+        <AuditTrailDrawer
+          teamId={activeTeamId}
+          teamName={teamName}
+          open={activityOpen}
+          onClose={() => setActivityOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

@@ -5,10 +5,11 @@ from __future__ import annotations
 import uuid
 from datetime import timedelta
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Request, status
-from sqlalchemy import select
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.audit import record_audit_log, resolve_expected_version
 from app.auth.deps import (
     TeamAccessContext,
     assert_eligible_team_owner,
@@ -26,14 +27,14 @@ from app.dto import (
     CreateTodoRequestDto,
     IssueDto,
     IssueListDto,
-    IssueSourceDto,
     SolveIssueRequestDto,
     TodoDto,
     UpdateIssuePriorityRequestDto,
     ok,
 )
 from app.errors import AppError
-from app.models import Company, Issue, Measurable, Meeting, Todo, User
+from app.issue_helpers import build_issue_dto, hydrate_issue_dtos
+from app.models import Company, Issue, Meeting, Todo, User
 from app.realtime.hub import notify_team_workspace_change
 from app.rules import (
     IssueRecord,
@@ -45,32 +46,6 @@ from app.rules import (
 )
 
 router = APIRouter(tags=["Issues"])
-
-
-def _issue_to_dto(
-    issue: Issue, owner_name: str, measurable_name: str | None = None
-) -> IssueDto:
-    source = (
-        IssueSourceDto(
-            measurable_id=issue.source_measurable_id,
-            measurable_name=measurable_name,
-            week_start=issue.source_week_start,
-        )
-        if issue.source_measurable_id is not None and issue.source_week_start is not None
-        else None
-    )
-    return IssueDto(
-        id=issue.id,
-        team_id=issue.team_id,
-        title=issue.title,
-        owner_id=issue.owner_id,
-        owner_name=owner_name,
-        priority=issue.priority,
-        created_at=issue.created_at,
-        solved_at=issue.solved_at,
-        resolution_note=issue.resolution_note,
-        source=source,
-    )
 
 
 def _load_issue_or_404(issue_id: str, db: Session) -> Issue:
@@ -93,26 +68,6 @@ def list_team_issues(
 ) -> ApiResponse[IssueListDto]:
     """List unsolved (in canonical Issue order) and solved Issues for `team_id`."""
     rows = db.execute(select(Issue).where(Issue.team_id == ctx.team.id)).scalars().all()
-    owner_ids = {i.owner_id for i in rows}
-    owners = (
-        {
-            u.id: u.name
-            for u in db.execute(select(User).where(User.id.in_(owner_ids))).scalars().all()
-        }
-        if owner_ids
-        else {}
-    )
-    measurable_ids = {i.source_measurable_id for i in rows if i.source_measurable_id is not None}
-    measurable_names = (
-        {
-            m.id: m.name
-            for m in db.execute(select(Measurable).where(Measurable.id.in_(measurable_ids)))
-            .scalars()
-            .all()
-        }
-        if measurable_ids
-        else {}
-    )
     by_id = {i.id: i for i in rows}
 
     ordered_records = order_unsolved_issues(
@@ -126,35 +81,17 @@ def list_team_issues(
             for i in rows
         ]
     )
-    unsolved_dtos = [
-        _issue_to_dto(
-            by_id[r.id],
-            owners.get(by_id[r.id].owner_id, by_id[r.id].owner_id),
-            measurable_names.get(by_id[r.id].source_measurable_id)
-            if by_id[r.id].source_measurable_id is not None
-            else None,
-        )
-        for r in ordered_records
-    ]
-
+    unsolved_rows = [by_id[r.id] for r in ordered_records]
     solved_rows = sorted(
         (i for i in rows if i.solved_at is not None),
         key=lambda i: (i.solved_at, i.id),
         reverse=True,
     )
-    solved_dtos = [
-        _issue_to_dto(
-            i,
-            owners.get(i.owner_id, i.owner_id),
-            measurable_names.get(i.source_measurable_id)
-            if i.source_measurable_id is not None
-            else None,
-        )
-        for i in solved_rows
-    ]
 
+    all_dtos = hydrate_issue_dtos(db, unsolved_rows + solved_rows)
+    split_at = len(unsolved_rows)
     return ok(
-        IssueListDto(unsolved=unsolved_dtos, solved=solved_dtos),
+        IssueListDto(unsolved=all_dtos[:split_at], solved=all_dtos[split_at:]),
         request=request,
         clock=clock,
     )
@@ -189,6 +126,7 @@ def create_issue(
         title=body.title,
         owner_id=owner.id,
         priority=body.priority,
+        version=1,
         created_at=clock.now(),
         solved_at=None,
         resolution_note=None,
@@ -196,11 +134,29 @@ def create_issue(
         source_week_start=None,
     )
     db.add(issue)
+    record_audit_log(
+        db,
+        company_id=ctx.team.company_id,
+        team_id=ctx.team.id,
+        actor_id=ctx.user.id,
+        action="issue.created",
+        entity_type="issue",
+        entity_id=issue.id,
+        before_state=None,
+        after_state={
+            "title": issue.title,
+            "owner_id": issue.owner_id,
+            "priority": issue.priority,
+            "version": 1,
+        },
+        request=request,
+        clock=clock,
+    )
     db.commit()
     db.refresh(issue)
 
     notify_team_workspace_change(background_tasks, ctx.team.id, "issues", db)
-    return ok(_issue_to_dto(issue, owner.name), request=request, clock=clock)
+    return ok(build_issue_dto(issue, owner.name), request=request, clock=clock)
 
 
 @router.patch(
@@ -218,14 +174,16 @@ def update_issue_priority(
     issue_id: str,
     body: UpdateIssuePriorityRequestDto,
     request: Request,
+    response: Response,
     background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     clock: Clock = Depends(get_clock),
 ) -> ApiResponse[IssueDto]:
-    """Update an unsolved Issue's priority (1..5 or null)."""
+    """Update an unsolved Issue's priority (1..5 or null) with optional optimistic locking."""
+    expected_version = resolve_expected_version(request, body.expected_version, min_version=1)
     issue = _load_issue_or_404(issue_id, db)
-    assert_team_write(user, issue.team_id, db)
+    team = assert_team_write(user, issue.team_id, db)
 
     if issue.solved_at is not None:
         raise AppError(
@@ -234,20 +192,55 @@ def update_issue_priority(
             "Cannot change priority of an already solved issue.",
         )
 
-    issue.priority = body.priority
-    db.commit()
-    db.refresh(issue)
+    before_priority = issue.priority
+    before_version = issue.version
 
-    owner = db.get(User, issue.owner_id)
-    owner_name = owner.name if owner is not None else issue.owner_id
-    measurable = (
-        db.get(Measurable, issue.source_measurable_id)
-        if issue.source_measurable_id is not None
-        else None
+    where_clauses = [Issue.id == issue.id, Issue.solved_at.is_(None)]
+    if expected_version is not None:
+        where_clauses.append(Issue.version == expected_version)
+
+    new_version = db.execute(
+        update(Issue)
+        .where(*where_clauses)
+        .values(priority=body.priority, version=Issue.version + 1)
+        .returning(Issue.version)
+    ).scalar_one_or_none()
+
+    if new_version is None:
+        fresh = _load_issue_or_404(issue_id, db)
+        if fresh.solved_at is not None:
+            raise AppError(
+                status.HTTP_409_CONFLICT,
+                "CONFLICT",
+                "Cannot change priority of an already solved issue.",
+            )
+        raise AppError(
+            status.HTTP_409_CONFLICT,
+            "STALE_VERSION",
+            "This issue was modified by another teammate. Refresh and retry.",
+            fields={"current_version": str(fresh.version)},
+        )
+
+    record_audit_log(
+        db,
+        company_id=team.company_id,
+        team_id=team.id,
+        actor_id=user.id,
+        action="issue.priority_updated",
+        entity_type="issue",
+        entity_id=issue.id,
+        before_state={"priority": before_priority, "version": before_version},
+        after_state={"priority": body.priority, "version": new_version, "title": issue.title},
+        request=request,
+        clock=clock,
     )
-    measurable_name = measurable.name if measurable is not None else None
-    notify_team_workspace_change(background_tasks, issue.team_id, "issues", db)
-    return ok(_issue_to_dto(issue, owner_name, measurable_name), request=request, clock=clock)
+    db.commit()
+    db.expire_all()
+    updated_issue = _load_issue_or_404(issue_id, db)
+    response.headers["ETag"] = f'"{updated_issue.version}"'
+
+    notify_team_workspace_change(background_tasks, updated_issue.team_id, "issues", db)
+    return ok(hydrate_issue_dtos(db, [updated_issue])[0], request=request, clock=clock)
 
 
 @router.post(
@@ -265,6 +258,7 @@ def solve_issue(
     issue_id: str,
     body: SolveIssueRequestDto,
     request: Request,
+    response: Response,
     background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -272,26 +266,40 @@ def solve_issue(
 ) -> ApiResponse[IssueDto]:
     """Mark an Issue as solved with a mandatory resolution note."""
     issue = _load_issue_or_404(issue_id, db)
-    assert_team_write(user, issue.team_id, db)
+    team = assert_team_write(user, issue.team_id, db)
 
     if issue.solved_at is not None:
         raise AppError(status.HTTP_409_CONFLICT, "CONFLICT", "Issue is already solved.")
 
-    issue.solved_at = clock.now()
+    before_version = issue.version
+    solved_at = clock.now()
+    issue.solved_at = solved_at
     issue.resolution_note = body.resolution_note
+    issue.version = before_version + 1
+    record_audit_log(
+        db,
+        company_id=team.company_id,
+        team_id=team.id,
+        actor_id=user.id,
+        action="issue.solved",
+        entity_type="issue",
+        entity_id=issue.id,
+        before_state={"solved_at": None, "version": before_version},
+        after_state={
+            "solved_at": solved_at.isoformat(),
+            "resolution_note": body.resolution_note,
+            "version": issue.version,
+            "title": issue.title,
+        },
+        request=request,
+        clock=clock,
+    )
     db.commit()
     db.refresh(issue)
+    response.headers["ETag"] = f'"{issue.version}"'
 
-    owner = db.get(User, issue.owner_id)
-    owner_name = owner.name if owner is not None else issue.owner_id
-    measurable = (
-        db.get(Measurable, issue.source_measurable_id)
-        if issue.source_measurable_id is not None
-        else None
-    )
-    measurable_name = measurable.name if measurable is not None else None
     notify_team_workspace_change(background_tasks, issue.team_id, "issues", db)
-    return ok(_issue_to_dto(issue, owner_name, measurable_name), request=request, clock=clock)
+    return ok(hydrate_issue_dtos(db, [issue])[0], request=request, clock=clock)
 
 
 @router.post(
@@ -342,6 +350,24 @@ def create_todo_from_issue(
         meeting_id=body.meeting_id,
     )
     db.add(todo)
+    record_audit_log(
+        db,
+        company_id=team.company_id,
+        team_id=team.id,
+        actor_id=user.id,
+        action="todo.created",
+        entity_type="todo",
+        entity_id=todo.id,
+        before_state=None,
+        after_state={
+            "title": todo.title,
+            "owner_id": todo.owner_id,
+            "due_date": todo.due_date.isoformat(),
+            "source_issue_id": todo.source_issue_id,
+        },
+        request=request,
+        clock=clock,
+    )
     db.commit()
     db.refresh(todo)
 

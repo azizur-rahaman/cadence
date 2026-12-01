@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.cli.seed import seed_database
 from app.models import (
+    AuditLog,
     Issue,
     Measurable,
     Meeting,
@@ -354,6 +355,133 @@ def test_db_enforces_issue_solved_after_created_and_rock_quarter_format(
             owner_id="u2",
             quarter="2026-Q5",
             seeded_status="on_track",
+        )
+    )
+    with pytest.raises(IntegrityError):
+        seeded_db.commit()
+    seeded_db.rollback()
+
+
+def test_db_enforces_bonus_rock_todo_sources_versions_and_audit_checks(
+    seeded_db: Session,
+) -> None:
+    now = datetime(2026, 11, 11, 15, 0, tzinfo=UTC)
+
+    # Multi-source Issue rejected by ck_issues_issues_single_source_kind
+    seeded_db.add(
+        Issue(
+            id="i_multi_src",
+            team_id="team_lead",
+            title="Multi source invalid",
+            owner_id="u2",
+            created_at=now,
+            source_measurable_id="m1",
+            source_week_start=date(2026, 10, 26),
+            source_rock_id="r2",
+        )
+    )
+    with pytest.raises(IntegrityError):
+        seeded_db.commit()
+    seeded_db.rollback()
+
+    # Duplicate unsolved source_rock_id blocked, allowed once solved
+    seeded_db.add(
+        Issue(
+            id="i_rock_1",
+            team_id="team_lead",
+            title="Off-track Rock: Hire VP of Sales (2026-Q4)",
+            owner_id="u2",
+            created_at=now,
+            source_rock_id="r2",
+        )
+    )
+    seeded_db.commit()
+
+    seeded_db.add(
+        Issue(
+            id="i_rock_dup",
+            team_id="team_lead",
+            title="Duplicate Rock issue",
+            owner_id="u3",
+            created_at=now,
+            source_rock_id="r2",
+        )
+    )
+    with pytest.raises(IntegrityError):
+        seeded_db.commit()
+    seeded_db.rollback()
+
+    r1_issue = seeded_db.get(Issue, "i_rock_1")
+    assert r1_issue is not None
+    r1_issue.solved_at = now
+    r1_issue.resolution_note = "Resolved"
+    seeded_db.commit()
+
+    seeded_db.add(
+        Issue(
+            id="i_rock_2",
+            team_id="team_lead",
+            title="Re-opened Rock issue",
+            owner_id="u2",
+            created_at=now,
+            source_rock_id="r2",
+        )
+    )
+    seeded_db.commit()
+
+    # Duplicate unsolved source_todo_id blocked
+    seeded_db.add(
+        Issue(
+            id="i_todo_1",
+            team_id="team_lead",
+            title="Overdue To-Do: Publish hiring ad (due 2026-11-01)",
+            owner_id="u2",
+            created_at=now,
+            source_todo_id="t12",
+        )
+    )
+    seeded_db.commit()
+
+    seeded_db.add(
+        Issue(
+            id="i_todo_dup",
+            team_id="team_lead",
+            title="Duplicate To-Do issue",
+            owner_id="u3",
+            created_at=now,
+            source_todo_id="t12",
+        )
+    )
+    with pytest.raises(IntegrityError):
+        seeded_db.commit()
+    seeded_db.rollback()
+
+    # Invalid score version (< 1) rejected
+    seeded_db.add(
+        Score(
+            measurable_id="m1",
+            week_start=date(2026, 11, 9),
+            value=Decimal("10"),
+            version=0,
+        )
+    )
+    with pytest.raises(IntegrityError):
+        seeded_db.commit()
+    seeded_db.rollback()
+
+    # Invalid audit_logs action / entity_type rejected
+    seeded_db.add(
+        AuditLog(
+            id="aud_bad",
+            company_id="co_1",
+            team_id="team_lead",
+            actor_id="u1",
+            action="invalid.action",
+            entity_type="issue",
+            entity_id="i1",
+            before_state=None,
+            after_state={"ok": True},
+            created_at=now,
         )
     )
     with pytest.raises(IntegrityError):

@@ -4,7 +4,17 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
+
+
+def format_issue_title_from_rock(rock_title: str, quarter: str) -> str:
+    """Format canonical Issue title when escalating an off-track Rock."""
+    return f"Off-track Rock: {rock_title} ({quarter})"
+
+
+def format_issue_title_from_todo(todo_title: str, due_date: date) -> str:
+    """Format canonical Issue title when escalating an overdue To-Do."""
+    return f"Overdue To-Do: {todo_title} (due {due_date.isoformat()})"
 
 
 @dataclass(frozen=True)

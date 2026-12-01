@@ -20,6 +20,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.audit import record_audit_log
 from app.auth.deps import (
     TeamAccessContext,
     assert_team_read,
@@ -143,6 +144,19 @@ def start_meeting(
         .values(meeting_id=meeting.id, user_id=ctx.user.id, joined_at=now)
         .on_conflict_do_nothing(index_elements=["meeting_id", "user_id"])
     )
+    record_audit_log(
+        db,
+        company_id=ctx.team.company_id,
+        team_id=ctx.team.id,
+        actor_id=ctx.user.id,
+        action="meeting.started",
+        entity_type="meeting",
+        entity_id=meeting.id,
+        before_state=None,
+        after_state={"section": meeting.section, "facilitator_id": meeting.facilitator_id},
+        request=request,
+        clock=clock,
+    )
     db.commit()
     db.refresh(meeting)
 
@@ -191,6 +205,7 @@ def join_meeting(
             .on_conflict_do_nothing(index_elements=["meeting_id", "user_id"])
         )
         db.commit()
+    db.expire_all()
 
     state = build_meeting_state_dto(meeting, db, clock)
     _schedule_state_broadcast(background_tasks, meeting.id, "attendee_joined", state)
@@ -217,7 +232,7 @@ def advance_meeting(
 ) -> ApiResponse[MeetingStateDto]:
     """Advance the meeting to the next agenda section (facilitator-only)."""
     meeting = _load_meeting_or_404(meeting_id, db)
-    assert_team_write(user, meeting.team_id, db)
+    team = assert_team_write(user, meeting.team_id, db)
 
     if user.id != meeting.facilitator_id:
         raise AppError(
@@ -229,6 +244,7 @@ def advance_meeting(
         raise AppError(status.HTTP_409_CONFLICT, "CONFLICT", "Meeting has already ended.")
 
     now = clock.now()
+    prev_sec = meeting.section
     next_sec = NEXT_SECTION[cast(MeetingSection, meeting.section)]
     meeting.section = next_sec
     meeting.section_started_at = now
@@ -237,6 +253,19 @@ def advance_meeting(
         db.flush()
         build_and_store_meeting_summary(meeting, db)
 
+    record_audit_log(
+        db,
+        company_id=team.company_id,
+        team_id=team.id,
+        actor_id=user.id,
+        action="meeting.ended" if next_sec == "ended" else "meeting.advanced",
+        entity_type="meeting",
+        entity_id=meeting.id,
+        before_state={"section": prev_sec},
+        after_state={"section": next_sec},
+        request=request,
+        clock=clock,
+    )
     db.commit()
     db.refresh(meeting)
     state = build_meeting_state_dto(meeting, db, clock)
@@ -264,7 +293,7 @@ def end_meeting(
 ) -> ApiResponse[MeetingStateDto]:
     """End the meeting immediately and persist its immutable summary (facilitator-only)."""
     meeting = _load_meeting_or_404(meeting_id, db)
-    assert_team_write(user, meeting.team_id, db)
+    team = assert_team_write(user, meeting.team_id, db)
 
     if user.id != meeting.facilitator_id:
         raise AppError(
@@ -276,11 +305,25 @@ def end_meeting(
         raise AppError(status.HTTP_409_CONFLICT, "CONFLICT", "Meeting has already ended.")
 
     now = clock.now()
+    prev_sec = meeting.section
     meeting.section = "ended"
     meeting.section_started_at = now
     meeting.ended_at = now
     db.flush()
     build_and_store_meeting_summary(meeting, db)
+    record_audit_log(
+        db,
+        company_id=team.company_id,
+        team_id=team.id,
+        actor_id=user.id,
+        action="meeting.ended",
+        entity_type="meeting",
+        entity_id=meeting.id,
+        before_state={"section": prev_sec},
+        after_state={"section": "ended"},
+        request=request,
+        clock=clock,
+    )
     db.commit()
     db.refresh(meeting)
 
@@ -311,7 +354,7 @@ def submit_meeting_rating(
 ) -> ApiResponse[MeetingStateDto]:
     """Submit or update a 1–10 meeting rating before the meeting ends (non-Observers only)."""
     meeting = _load_meeting_or_404(meeting_id, db)
-    assert_team_write(user, meeting.team_id, db)
+    team = assert_team_write(user, meeting.team_id, db)
 
     if meeting.section == "ended" or meeting.ended_at is not None:
         raise AppError(
@@ -319,6 +362,13 @@ def submit_meeting_rating(
             "CONFLICT",
             "Ratings are locked after the meeting ends.",
         )
+
+    prev_rating = db.execute(
+        select(MeetingRating.rating).where(
+            MeetingRating.meeting_id == meeting.id,
+            MeetingRating.user_id == user.id,
+        )
+    ).scalar_one_or_none()
 
     now = clock.now()
     db.execute(
@@ -338,7 +388,21 @@ def submit_meeting_rating(
             set_={"rating": rat_stmt.excluded.rating, "updated_at": rat_stmt.excluded.updated_at},
         )
     )
+    record_audit_log(
+        db,
+        company_id=team.company_id,
+        team_id=team.id,
+        actor_id=user.id,
+        action="meeting.rated",
+        entity_type="meeting",
+        entity_id=meeting.id,
+        before_state={"rating": prev_rating} if prev_rating is not None else None,
+        after_state={"rating": body.rating},
+        request=request,
+        clock=clock,
+    )
     db.commit()
+    db.expire_all()
 
     state = build_meeting_state_dto(meeting, db, clock)
     _schedule_state_broadcast(background_tasks, meeting.id, "state_updated", state)

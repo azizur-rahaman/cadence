@@ -50,7 +50,7 @@ def _resolve_clock(request: Request) -> Clock:
     return provider()
 
 
-def _error_json_response(
+def build_error_response(
     request: Request,
     *,
     status_code: int,
@@ -73,6 +73,9 @@ def _error_json_response(
         content=envelope.model_dump(exclude_none=True),
         headers=merged_headers,
     )
+
+
+_error_json_response = build_error_response
 
 
 def _format_validation_fields(errors: list[Any]) -> dict[str, str]:

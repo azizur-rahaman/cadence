@@ -1,26 +1,30 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertCircle,
   AlertTriangle,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Circle,
+  Link2,
   Target,
   XCircle,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { fetchRocks } from "@/lib/api";
+import { ApiClientError, fetchRocks, makeIssueFromRock } from "@/lib/api";
 import type { RockStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useSession } from "@/providers/AppProviders";
 
 export interface RocksSectionProps {
   teamId: string;
+  readOnly?: boolean;
 }
 
 function rockStatusBadge(status: RockStatus) {
@@ -33,14 +37,40 @@ function rockStatusBadge(status: RockStatus) {
   return { variant: "success" as const, label: "On track", Icon: CheckCircle2 };
 }
 
-export function RocksSection({ teamId }: RocksSectionProps) {
+export function RocksSection({ teamId, readOnly = false }: RocksSectionProps) {
   const { token, user } = useSession();
+  const queryClient = useQueryClient();
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [feedback, setFeedback] = useState<{
+    tone: "success" | "info" | "error";
+    text: string;
+  } | null>(null);
 
   const rocksQuery = useQuery({
     queryKey: ["rocks", teamId, user?.id],
     enabled: Boolean(token && teamId),
     queryFn: async () => (await fetchRocks(token!, teamId)).data,
+  });
+
+  const makeIssueMutation = useMutation({
+    mutationFn: async (rockId: string) =>
+      (await makeIssueFromRock(token!, teamId, rockId)).data,
+    onSuccess: (res) => {
+      setFeedback({
+        tone: res.created ? "success" : "info",
+        text: res.created
+          ? `Created Issue: "${res.issue.title}"`
+          : `Already linked to unsolved Issue: "${res.issue.title}"`,
+      });
+      void queryClient.invalidateQueries({ queryKey: ["rocks", teamId] });
+      void queryClient.invalidateQueries({ queryKey: ["issues", teamId] });
+    },
+    onError: (err) => {
+      setFeedback({
+        tone: "error",
+        text: err instanceof ApiClientError ? err.message : "Failed to escalate Rock.",
+      });
+    },
   });
 
   function toggleExpand(rockId: string) {
@@ -84,6 +114,22 @@ export function RocksSection({ teamId }: RocksSectionProps) {
         </div>
         <Badge appearance="counter">{data.items.length} Rocks</Badge>
       </div>
+
+      {feedback ? (
+        <div
+          role="status"
+          className={cn(
+            "border-b border-l-4 px-4 py-2 text-xs font-medium",
+            feedback.tone === "error"
+              ? "border-danger-lozenge border-l-danger bg-danger-bg text-danger-text"
+              : feedback.tone === "info"
+                ? "border-info-lozenge border-l-info bg-info-bg text-info-text"
+                : "border-success-lozenge border-l-success bg-success-bg text-success-text",
+          )}
+        >
+          {feedback.text}
+        </div>
+      ) : null}
 
       <ul className="divide-y divide-border">
         {data.items.length === 0 ? (
@@ -169,6 +215,32 @@ export function RocksSection({ teamId }: RocksSectionProps) {
                       <StatusIcon className="h-3 w-3" aria-hidden="true" />
                       {badge.label}
                     </Badge>
+
+                    {rock.status === "off_track" ? (
+                      rock.unsolved_issue_id ? (
+                        <Badge
+                          variant="danger"
+                          appearance="subtle"
+                          title={`Linked to unsolved Issue ${rock.unsolved_issue_id}`}
+                        >
+                          <Link2 className="h-3 w-3" aria-hidden="true" />
+                          Issue
+                        </Badge>
+                      ) : !readOnly ? (
+                        <Button
+                          size="compact"
+                          variant="outline"
+                          disabled={
+                            makeIssueMutation.isPending && makeIssueMutation.variables === rock.id
+                          }
+                          onClick={() => makeIssueMutation.mutate(rock.id)}
+                          className="border-danger-lozenge text-danger-text hover:bg-danger hover:text-text-inverse"
+                        >
+                          <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                          Make Issue
+                        </Button>
+                      ) : null
+                    ) : null}
                   </div>
                 </div>
 

@@ -1,0 +1,1307 @@
+{
+  "info": {
+    "_postman_id": "a7e8f3b2-9c41-4d62-b1e9-8f4d2c7a1010",
+    "name": "Cadence (Level 10) API",
+    "description": "Complete Postman Collection v2.1 for the Cadence (Level 10) Weekly Team Meeting Platform.\n\n### Quick Start\n1. Start the stack (`docker compose up -d` or `make up`). Default `baseUrl` is `http://localhost:8000` (or set `baseUrl` to `http://localhost:3000` to go through the Next.js same-origin proxy).\n2. Run **Auth & Sessions -> Login** first. Its test script automatically stores `accessToken` and `sessionId` in collection variables, and Postman's cookie jar stores the HttpOnly `cadence_refresh_token` cookie.\n3. All authenticated requests inherit `Bearer {{accessToken}}`.\n4. Cookie-authenticated endpoints (`POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`) require `X-Requested-With: XMLHttpRequest` (already configured).\n\n### Live Meeting WebSocket\n1. Call **Auth & Sessions -> Create WS Ticket** with `meeting_id`.\n2. Connect a WebSocket client to:\n   `ws://localhost:8000/api/v1/meetings/{{meetingId}}/ws?ticket={{wsTicket}}`\n3. Send `{\"type\": \"ping\"}` for keepalive (`{\"type\": \"pong\"}`), or listen for `snapshot` / `meeting_updated` events.\n\n### Seeded Demo Accounts (Password: `CadenceDemo!2026`)\n- `avery@acme.test` (`admin`, all teams)\n- `blake@acme.test` (`team_member`, Leadership & Sales)\n- `casey@acme.test` (`team_member`, Leadership)\n- `dana@acme.test` (`team_member`, Leadership & Operations)\n- `ellis@acme.test` (`observer`, Leadership)\n- `finley@acme.test` (`team_member`, Sales)\n- `gray@acme.test` (`observer`, Sales)\n- `harper@acme.test` (`team_member`, Operations)\n- `indy@acme.test` (`team_member`, Operations)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "sessionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "teamId",
+      "value": "team_lead",
+      "type": "string"
+    },
+    {
+      "key": "measurableId",
+      "value": "m1",
+      "type": "string"
+    },
+    {
+      "key": "weekStart",
+      "value": "2026-11-09",
+      "type": "string"
+    },
+    {
+      "key": "issueId",
+      "value": "i1",
+      "type": "string"
+    },
+    {
+      "key": "todoId",
+      "value": "t31",
+      "type": "string"
+    },
+    {
+      "key": "meetingId",
+      "value": "mt2",
+      "type": "string"
+    },
+    {
+      "key": "wsTicket",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "ownerId",
+      "value": "u2",
+      "type": "string"
+    },
+    {
+      "key": "email",
+      "value": "avery@acme.test",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "CadenceDemo!2026",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "System",
+      "description": "Service health and deterministic server clock endpoints.",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            },
+            "description": "Returns service health, live deterministic clock timestamp (`now`), and configured `app_now`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth & Sessions",
+      "description": "JWT access token login, HttpOnly refresh cookie rotation, session revocation, user profile, and single-use WebSocket handshake tickets.",
+      "item": [
+        {
+          "name": "List Demo Users",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "users"
+              ]
+            },
+            "description": "Lists active seeded demo personas when `AUTH_EXPOSE_DEMO_USERS=true` (returns `404` otherwise)."
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const body = pm.response.json();",
+                  "    if (body && body.data) {",
+                  "        pm.collectionVariables.set('accessToken', body.data.access_token || '');",
+                  "        pm.collectionVariables.set('sessionId', body.data.session_id || '');",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Authenticates with email + password, returns a short-lived Bearer JWT (`access_token`), and sets HttpOnly `cadence_refresh_token` + `cadence_session` cookies.\n\nPossible error statuses: `401` (`INVALID_CREDENTIALS` / `ACCOUNT_DISABLED`), `422` (`VALIDATION_ERROR`), `429` (`RATE_LIMITED` / `ACCOUNT_LOCKED`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh Session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const body = pm.response.json();",
+                  "    if (body && body.data) {",
+                  "        pm.collectionVariables.set('accessToken', body.data.access_token || '');",
+                  "        pm.collectionVariables.set('sessionId', body.data.session_id || '');",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Requested-With",
+                "value": "XMLHttpRequest",
+                "description": "Required CSRF header for cookie-authenticated endpoints"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Rotates the HttpOnly `cadence_refresh_token` cookie (with reuse detection across the token family) and issues a fresh JWT access token. Requires `X-Requested-With: XMLHttpRequest`."
+          },
+          "response": []
+        },
+        {
+          "name": "Logout (Current Session)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    pm.collectionVariables.set('accessToken', '');",
+                  "    pm.collectionVariables.set('sessionId', '');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Requested-With",
+                "value": "XMLHttpRequest",
+                "description": "Required CSRF header for cookie-authenticated endpoints"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Revokes the current refresh token family and clears auth cookies. Requires `X-Requested-With: XMLHttpRequest`."
+          },
+          "response": []
+        },
+        {
+          "name": "Logout All Sessions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    pm.collectionVariables.set('accessToken', '');",
+                  "    pm.collectionVariables.set('sessionId', '');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout-all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout-all"
+              ]
+            },
+            "description": "Revokes every active session across all devices for the authenticated user and clears auth cookies."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Current User (/me)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me"
+              ]
+            },
+            "description": "Returns the authenticated user's profile (`id`, `name`, `email`, `role`) and accessible `teams`."
+          },
+          "response": []
+        },
+        {
+          "name": "List Active Sessions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "sessions"
+              ]
+            },
+            "description": "Lists active, non-expired sessions for the authenticated user with `is_current` indicator."
+          },
+          "response": []
+        },
+        {
+          "name": "Revoke Session by ID",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sessions/:session_id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "sessions",
+                ":session_id"
+              ],
+              "variable": [
+                {
+                  "key": "session_id",
+                  "value": "{{sessionId}}",
+                  "description": "Session ID to revoke"
+                }
+              ]
+            },
+            "description": "Revokes a specific active session owned by the authenticated user. Returns `404` if not found or owned by another user."
+          },
+          "response": []
+        },
+        {
+          "name": "Create WebSocket Ticket",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const body = pm.response.json();",
+                  "    if (body && body.data && body.data.ticket) {",
+                  "        pm.collectionVariables.set('wsTicket', body.data.ticket);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"meeting_id\": \"{{meetingId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/ws-ticket",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "ws-ticket"
+              ]
+            },
+            "description": "Issues a single-use, short-lived WebSocket handshake ticket (30s TTL) for `meeting_id`.\n\nUse the returned `ticket` at:\n`ws://localhost:8000/api/v1/meetings/{{meetingId}}/ws?ticket={{wsTicket}}`"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Teams",
+      "description": "Team discovery and eligible item owner lookup (Admins + team Team Members).",
+      "item": [
+        {
+          "name": "List Accessible Teams",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/teams",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams"
+              ]
+            },
+            "description": "Lists teams accessible to the authenticated user (all company teams for Admin; membership teams for Team Member / Observer)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Team",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/teams/:team_id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams",
+                ":team_id"
+              ],
+              "variable": [
+                {
+                  "key": "team_id",
+                  "value": "{{teamId}}",
+                  "description": "Target team ID (e.g., team_lead, team_sales, team_ops)"
+                }
+              ]
+            },
+            "description": "Returns team metadata if authorized; returns `404` for non-members."
+          },
+          "response": []
+        },
+        {
+          "name": "List Eligible Owners",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/teams/:team_id/owners",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams",
+                ":team_id",
+                "owners"
+              ],
+              "variable": [
+                {
+                  "key": "team_id",
+                  "value": "{{teamId}}",
+                  "description": "Target team ID"
+                }
+              ]
+            },
+            "description": "Returns users eligible to own Issues/To-Dos for the team: `(company Admins) U (team's Team Members)`. Excludes Observers and members of other teams."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Scorecard",
+      "description": "13-week team Scorecard grid, weekly score upserts, and atomic 'Make it an Issue' escalation.",
+      "item": [
+        {
+          "name": "Get Team Scorecard (13 Weeks)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/teams/:team_id/scorecard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams",
+                ":team_id",
+                "scorecard"
+              ],
+              "variable": [
+                {
+                  "key": "team_id",
+                  "value": "{{teamId}}",
+                  "description": "Target team ID"
+                }
+              ]
+            },
+            "description": "Returns the 13-week Monday-Sunday Scorecard grid in `America/Chicago` time, with server-computed statuses (`on_track`, `off_track`, `pending`) and linked unsolved issue IDs."
+          },
+          "response": []
+        },
+        {
+          "name": "Upsert Score for Week",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": 12,\n  \"expected_version\": null\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/teams/:team_id/measurables/:measurable_id/scores/:week_start",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams",
+                ":team_id",
+                "measurables",
+                ":measurable_id",
+                "scores",
+                ":week_start"
+              ],
+              "variable": [
+                {
+                  "key": "team_id",
+                  "value": "{{teamId}}"
+                },
+                {
+                  "key": "measurable_id",
+                  "value": "{{measurableId}}"
+                },
+                {
+                  "key": "week_start",
+                  "value": "{{weekStart}}",
+                  "description": "Monday ISO date (YYYY-MM-DD), e.g., 2026-11-09"
+                }
+              ]
+            },
+            "description": "Creates or updates a Measurable score for `week_start` (must be a Monday; `422` otherwise). Observer writes return `403`; non-members return `404`. Broadcasts updates to any active meeting room."
+          },
+          "response": []
+        },
+        {
+          "name": "Make It an Issue (Atomic)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"measurable_id\": \"{{measurableId}}\",\n  \"week_start\": \"2026-10-26\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/teams/:team_id/issues/from-measurable",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams",
+                ":team_id",
+                "issues",
+                "from-measurable"
+              ],
+              "variable": [
+                {
+                  "key": "team_id",
+                  "value": "{{teamId}}"
+                }
+              ]
+            },
+            "description": "Atomically creates or returns the unsolved Issue for an off-track Scorecard cell via `INSERT ... ON CONFLICT DO NOTHING` + `SELECT`.\n\n- Returns `201` with `created: true` when a new issue is created.\n- Returns `200` with `created: false` if an unsolved issue already exists for that `(measurable_id, week_start)`.\n- Once that issue is solved, a subsequent call creates a new issue (`201`)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Issues",
+      "description": "EOS IDS Issues list, priority ranking (1..5), solving with resolution note, and spawning To-Dos.",
+      "item": [
+        {
+          "name": "List Team Issues",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/teams/:team_id/issues",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams",
+                ":team_id",
+                "issues"
+              ],
+              "variable": [
+                {
+                  "key": "team_id",
+                  "value": "{{teamId}}"
+                }
+              ]
+            },
+            "description": "Returns `unsolved` (ordered by priority DESC with nulls last, then `created_at` ASC) and `solved` (most recently solved first) issues."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Issue",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Investigate carrier SLA drops\",\n  \"owner_id\": \"{{ownerId}}\",\n  \"priority\": 4\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/teams/:team_id/issues",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams",
+                ":team_id",
+                "issues"
+              ],
+              "variable": [
+                {
+                  "key": "team_id",
+                  "value": "{{teamId}}"
+                }
+              ]
+            },
+            "description": "Creates a new Issue (`201`). `owner_id` defaults to current user if omitted (must be an eligible team owner; `422` for Observers or cross-team members). `priority` is optional `1..5`."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Issue Priority",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"priority\": 5,\n  \"expected_version\": null\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/issues/:issue_id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "issues",
+                ":issue_id"
+              ],
+              "variable": [
+                {
+                  "key": "issue_id",
+                  "value": "{{issueId}}"
+                }
+              ]
+            },
+            "description": "Sets or clears (`null`) the priority (`1..5`) of an unsolved Issue. Returns `409` if already solved."
+          },
+          "response": []
+        },
+        {
+          "name": "Solve Issue",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resolution_note\": \"Assigned dedicated owner and weekly check-in.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/issues/:issue_id/solve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "issues",
+                ":issue_id",
+                "solve"
+              ],
+              "variable": [
+                {
+                  "key": "issue_id",
+                  "value": "{{issueId}}"
+                }
+              ]
+            },
+            "description": "Marks an Issue solved with a mandatory non-blank `resolution_note`. Returns `409` if already solved."
+          },
+          "response": []
+        },
+        {
+          "name": "Create To-Do from Issue",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Follow up with carrier account team\",\n  \"owner_id\": \"{{ownerId}}\",\n  \"due_date\": \"2026-11-18\",\n  \"meeting_id\": null\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/issues/:issue_id/todos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "issues",
+                ":issue_id",
+                "todos"
+              ],
+              "variable": [
+                {
+                  "key": "issue_id",
+                  "value": "{{issueId}}"
+                }
+              ]
+            },
+            "description": "Creates a 7-day To-Do linked to `source_issue_id` (`201`). If `due_date` is omitted/null, defaults to `today + 7 days` in company time (`America/Chicago`). `owner_id` must be an eligible team owner."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "To-Dos",
+      "description": "Team To-Do listing, overdue flags, 90% weekly completion metrics, and completion toggling.",
+      "item": [
+        {
+          "name": "List Team To-Dos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/teams/:team_id/todos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams",
+                ":team_id",
+                "todos"
+              ],
+              "variable": [
+                {
+                  "key": "team_id",
+                  "value": "{{teamId}}"
+                }
+              ]
+            },
+            "description": "Returns all team To-Dos with server-computed `is_overdue`, `overdue_count`, `current_week_completion`, `last_closed_week_completion`, and per-week completion stats (exact `done * 10 >= due * 9` 90% target check)."
+          },
+          "response": []
+        },
+        {
+          "name": "Toggle To-Do Done",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"done\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/todos/:todo_id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "todos",
+                ":todo_id"
+              ],
+              "variable": [
+                {
+                  "key": "todo_id",
+                  "value": "{{todoId}}"
+                }
+              ]
+            },
+            "description": "Marks a To-Do done (`done: true`, setting `done_at` to `clock.now()`) or reopens it (`done: false`, clearing `done_at`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Make It an Issue from Overdue To-Do",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"todo_id\": \"t12\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/teams/:team_id/issues/from-todo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams",
+                ":team_id",
+                "issues",
+                "from-todo"
+              ],
+              "variable": [
+                {
+                  "key": "team_id",
+                  "value": "{{teamId}}"
+                }
+              ]
+            },
+            "description": "Atomically creates (`201`) or returns existing unsolved (`200`) Issue for an overdue To-Do (`422` if done or not overdue)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Rocks",
+      "description": "Quarterly Rocks and milestone progress endpoints.",
+      "item": [
+        {
+          "name": "List Team Rocks",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/teams/:team_id/rocks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams",
+                ":team_id",
+                "rocks"
+              ],
+              "variable": [
+                {
+                  "key": "team_id",
+                  "value": "{{teamId}}"
+                }
+              ]
+            },
+            "description": "Returns the team's quarterly Rocks (`quarter` derived from `APP_NOW` in `America/Chicago`) with milestone `is_past_due`, HALF_UP `progress_percent`, and computed `status` (`on_track`, `off_track`, `complete`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Make It an Issue from Off-Track Rock",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rock_id\": \"r2\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/teams/:team_id/issues/from-rock",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams",
+                ":team_id",
+                "issues",
+                "from-rock"
+              ],
+              "variable": [
+                {
+                  "key": "team_id",
+                  "value": "{{teamId}}"
+                }
+              ]
+            },
+            "description": "Atomically creates (`201`) or returns existing unsolved (`200`) Issue for an off-track Rock (`422` if on_track or complete)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Meetings",
+      "description": "Live Level 10 Meeting lifecycle (`scorecard` 5m -> `ids` 60m -> `conclude` 5m -> `ended`), attendance, ratings (1-10), immutable summaries, and WebSocket room sync (`ws://localhost:8000/api/v1/meetings/{{meetingId}}/ws?ticket={{wsTicket}}`).",
+      "item": [
+        {
+          "name": "Get Active Meeting",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/teams/:team_id/meetings/active",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams",
+                ":team_id",
+                "meetings",
+                "active"
+              ],
+              "variable": [
+                {
+                  "key": "team_id",
+                  "value": "{{teamId}}"
+                }
+              ]
+            },
+            "description": "Returns `{ meeting: MeetingStateDto | null }` for the team's currently active (non-ended) Level 10 meeting."
+          },
+          "response": []
+        },
+        {
+          "name": "Start Meeting",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const body = pm.response.json();",
+                  "    if (body && body.data && body.data.id) {",
+                  "        pm.collectionVariables.set('meetingId', body.data.id);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/teams/:team_id/meetings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams",
+                ":team_id",
+                "meetings"
+              ],
+              "variable": [
+                {
+                  "key": "team_id",
+                  "value": "{{teamId}}"
+                }
+              ]
+            },
+            "description": "Starts a new Level 10 meeting in the `scorecard` section (`201`) with the caller as facilitator and initial attendee. Enforces max one active meeting per team (`409` if already active). Observers receive `403`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Meeting State",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/:meeting_id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "meetings",
+                ":meeting_id"
+              ],
+              "variable": [
+                {
+                  "key": "meeting_id",
+                  "value": "{{meetingId}}"
+                }
+              ]
+            },
+            "description": "Returns full meeting state (`section`, `timer`, `attendees`, `ratings`, `average_rating`, `todos_created`, and `summary` once ended)."
+          },
+          "response": []
+        },
+        {
+          "name": "Join Meeting",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/:meeting_id/join",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "meetings",
+                ":meeting_id",
+                "join"
+              ],
+              "variable": [
+                {
+                  "key": "meeting_id",
+                  "value": "{{meetingId}}"
+                }
+              ]
+            },
+            "description": "Idempotently records the authenticated user (including Observers with team read access) as a meeting attendee and broadcasts the updated meeting state."
+          },
+          "response": []
+        },
+        {
+          "name": "Advance Meeting Section",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/:meeting_id/advance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "meetings",
+                ":meeting_id",
+                "advance"
+              ],
+              "variable": [
+                {
+                  "key": "meeting_id",
+                  "value": "{{meetingId}}"
+                }
+              ]
+            },
+            "description": "Facilitator-only (`403` for non-facilitators) transition: `scorecard -> ids -> conclude`. Returns `409` if already in `conclude` or `ended`."
+          },
+          "response": []
+        },
+        {
+          "name": "End Meeting",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/:meeting_id/end",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "meetings",
+                ":meeting_id",
+                "end"
+              ],
+              "variable": [
+                {
+                  "key": "meeting_id",
+                  "value": "{{meetingId}}"
+                }
+              ]
+            },
+            "description": "Facilitator-only (`403` for non-facilitators) endpoint that ends the meeting from the `conclude` section (`409` if not in `conclude` or already ended) and writes an immutable `MeetingSummary` snapshot."
+          },
+          "response": []
+        },
+        {
+          "name": "Submit Meeting Rating (1-10)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 9\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/:meeting_id/rating",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "meetings",
+                ":meeting_id",
+                "rating"
+              ],
+              "variable": [
+                {
+                  "key": "meeting_id",
+                  "value": "{{meetingId}}"
+                }
+              ]
+            },
+            "description": "Submits or updates a `1..10` integer rating while the meeting is in the `conclude` section (`409` otherwise). Observers receive `403`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Meeting Summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/:meeting_id/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "meetings",
+                ":meeting_id",
+                "summary"
+              ],
+              "variable": [
+                {
+                  "key": "meeting_id",
+                  "value": "{{meetingId}}"
+                }
+              ]
+            },
+            "description": "Returns the immutable `MeetingSummarySnapshotDto` once the meeting has ended (`409` if still active). Defaults to seeded ended meeting `mt2` before `Start Meeting` is run."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Audit Trail",
+      "description": "Append-only audit trail recording who changed what and when across Scorecard, Issues, To-Dos, and Meetings.",
+      "item": [
+        {
+          "name": "List Team Audit Logs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/teams/:team_id/audit-logs?limit=50&offset=0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams",
+                ":team_id",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "entity_type",
+                  "value": "issue",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "team_id",
+                  "value": "{{teamId}}"
+                }
+              ]
+            },
+            "description": "Lists newest-first audit log entries for `team_id` with optional `entity_type` (`score`, `issue`, `todo`, `meeting`) and `limit`/`offset` pagination."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

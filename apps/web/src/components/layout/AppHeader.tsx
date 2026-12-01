@@ -6,9 +6,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, LogOut, ShieldCheck, Video } from "lucide-react";
 import { ActiveSessionsModal } from "@/components/auth/ActiveSessionsModal";
+import { CadenceLogo } from "@/components/layout/CadenceLogo";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClassName } from "@/components/ui/Button";
 import { fetchActiveMeeting, startMeeting } from "@/lib/api";
 import type { RoleType } from "@/lib/types";
 import { formatRoleLabel } from "@/lib/utils";
@@ -71,13 +72,7 @@ export function AppHeader() {
     return (
       <header className="sticky top-0 z-30 h-header border-b border-border bg-surface">
         <div className="flex h-full items-center justify-between px-4">
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-sm bg-brand text-xs font-bold tracking-tight text-text-inverse">
-              L10
-            </span>
-            <span className="text-sm font-semibold tracking-tight text-text">Cadence</span>
-            <span className="text-xs font-medium text-text-subtlest">Level 10</span>
-          </div>
+          <CadenceLogo />
           <span className="text-xs text-text-subtlest">Secure Workspace</span>
         </div>
       </header>
@@ -94,15 +89,9 @@ export function AppHeader() {
           <div className="flex min-w-0 items-center gap-3">
             <Link
               href="/"
-              className="flex shrink-0 items-center gap-2 rounded-sm px-1 py-1 transition-colors hover:bg-surface-hovered"
+              className="flex shrink-0 items-center rounded-sm px-1.5 py-1 transition-colors hover:bg-surface-hovered"
             >
-              <span className="flex h-7 w-7 items-center justify-center rounded-sm bg-brand text-xs font-bold tracking-tight text-text-inverse">
-                L10
-              </span>
-              <div className="hidden items-baseline gap-1.5 sm:flex">
-                <span className="text-sm font-semibold tracking-tight text-text">Cadence</span>
-                <span className="text-xs font-medium text-text-subtlest">Level 10</span>
-              </div>
+              <CadenceLogo hideTextOnMobile />
             </Link>
 
             <div className="h-5 w-px bg-border" aria-hidden="true" />
@@ -139,15 +128,16 @@ export function AppHeader() {
                   In Live Meeting
                 </Badge>
               ) : (
-                <Link href={`/meetings/${activeMeeting.id}`}>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    className="bg-success text-text-inverse hover:bg-success-hover"
-                  >
-                    <span className="h-2 w-2 rounded-full bg-text-inverse" aria-hidden="true" />
-                    Join Live Meeting
-                  </Button>
+                <Link
+                  href={`/meetings/${activeMeeting.id}`}
+                  className={buttonClassName({
+                    variant: "primary",
+                    size: "sm",
+                    className: "bg-success text-text-inverse hover:bg-success-hover",
+                  })}
+                >
+                  <span className="h-2 w-2 rounded-full bg-text-inverse" aria-hidden="true" />
+                  Join Live Meeting
                 </Link>
               )
             ) : (

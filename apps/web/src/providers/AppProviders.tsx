@@ -158,7 +158,7 @@ function SessionProviderInner({
   useEffect(() => {
     return subscribeSessionExpired((reason) => {
       clearSessionRef.current();
-      broadcastAuthEvent("LOGOUT");
+      broadcastAuthEvent({ type: "LOGOUT" });
       if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
         const next = `${window.location.pathname}${window.location.search}`;
         router.replace(
@@ -168,7 +168,7 @@ function SessionProviderInner({
     });
   }, [router]);
 
-  // Cross-tab login / logout synchronization via BroadcastChannel.
+  // Cross-tab login / token rotation / logout synchronization via BroadcastChannel.
   useEffect(() => {
     if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") {
       return;
@@ -181,13 +181,8 @@ function SessionProviderInner({
         if (!window.location.pathname.startsWith("/login")) {
           router.replace("/login?reason=signed_out");
         }
-      } else if (ev.data.type === "LOGIN") {
-        void (async () => {
-          const refreshed = await refreshAccessTokenSingleFlight();
-          if (refreshed) {
-            applyLoginRef.current(refreshed);
-          }
-        })();
+      } else if (ev.data.type === "SESSION_SYNC") {
+        applyLoginRef.current(ev.data.payload);
       }
     };
     return () => {
@@ -237,7 +232,7 @@ function SessionProviderInner({
       const { data } = await loginWithPassword(email, password);
       queryClient.clear();
       applyLoginPayload(data);
-      broadcastAuthEvent("LOGIN");
+      broadcastAuthEvent({ type: "SESSION_SYNC", payload: data });
       return data;
     },
     [applyLoginPayload, queryClient],
@@ -250,7 +245,7 @@ function SessionProviderInner({
       // Clear client state even if network request fails
     } finally {
       clearClientSession();
-      broadcastAuthEvent("LOGOUT");
+      broadcastAuthEvent({ type: "LOGOUT" });
       if (!pathname?.startsWith("/login")) {
         router.replace("/login");
       }
@@ -269,7 +264,7 @@ function SessionProviderInner({
       // Clear client state even if token already expired
     } finally {
       clearClientSession();
-      broadcastAuthEvent("LOGOUT");
+      broadcastAuthEvent({ type: "LOGOUT" });
       router.replace("/login?reason=signed_out_all");
     }
   }, [clearClientSession, router, token]);

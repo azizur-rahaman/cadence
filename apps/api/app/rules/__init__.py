@@ -3,7 +3,13 @@
 Zero FastAPI or SQLAlchemy imports are permitted inside this package.
 """
 
-from app.rules.issues import IssueRecord, order_unsolved_issues, ordered_unsolved_issue_ids
+from app.rules.issues import (
+    IssueRecord,
+    format_issue_title_from_rock,
+    format_issue_title_from_todo,
+    order_unsolved_issues,
+    ordered_unsolved_issue_ids,
+)
 from app.rules.meetings import (
     NEXT_SECTION,
     SECTION_ALLOTMENTS_SECONDS,
@@ -91,6 +97,8 @@ __all__ = [
     "evaluate_measurable_status",
     "evaluate_rock",
     "format_issue_title_from_measurable",
+    "format_issue_title_from_rock",
+    "format_issue_title_from_todo",
     "format_week_label",
     "get_company_tz",
     "is_milestone_past_due",

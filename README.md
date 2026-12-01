@@ -86,6 +86,7 @@ Run **`make test`** to execute all four verification layers unattended against a
 4. **Two-Browser E2E (`Playwright`):** Facilitator (`u2`) starts a meeting and advances Scorecard → IDS → Conclude → End while Browser 2 (`u3`) stays synced within ≤ 2s and recovers state after reload.
 
 - **Clock & Fixture Strategy:** Tests reset to a clean seeded state and inject `FrozenClock(APP_NOW)` (zero drift, manually advanceable via `.advance()` for timer-overrun tests). The live API uses `LiveClock(APP_NOW)` (`APP_NOW + monotonic elapsed`) so meeting timers tick smoothly while starting deterministically. See [`docs/test/README.md`](./docs/test/README.md) for details.
+- **Bonus Capabilities Implemented:** Off-track Rock & overdue To-Do **"Make it an Issue"** escalation (with matching partial-unique deduplication), `version`/`If-Match` **optimistic locking** (`409 STALE_VERSION`) for scores and Issue priority, append-only team **Audit Trail** (`GET /api/v1/teams/{team_id}/audit-logs` + `Activity` drawer), and a **1,000-company multi-tenant scaling strategy** in [`DECISIONS.md`](./DECISIONS.md).
 - **Failure Artifact:** Inspect the deliberately captured Playwright failure trace with:
   ```bash
   npx playwright show-trace artifacts/failure-trace.zip
@@ -102,13 +103,13 @@ Run **`make test`** to execute all four verification layers unattended against a
 - **Eligible To-Do Owners:** `(all company Admins) ∪ (team's Team Members)`, so Admin `u1` can own items in `team_sales`/`team_ops` despite only having a `team_lead` row in `seed.json`. Observers and non-members are rejected (`422`).
 - **Current-Quarter Rocks:** Both the Team Page and `rules_report.json` filter Rocks to `quarter_of(APP_NOW)` in `America/Chicago`.
 - **Seeded Meeting Summaries (`mt1`, `mt2`):** Because `seed.json` omits `scorecard_week` and `meeting_id`, `scorecard_week` is derived as the last closed week before `started_at`, and `issues_solved` / `todos_created` match by `started_at <= ts <= ended_at` (excluding `t22` created after `mt1` ended).
-- **Observer Ratings & Auth:** Observers view meeting ratings read-only (`403` on submit). Authentication uses a seeded user switcher issuing signed session tokens.
+- **Observer Ratings & Auth:** Observers view meeting ratings read-only (`403` on submit). Authentication uses email + password sign-in (`Argon2id`) on `/login`, issuing short-lived JWT access tokens and rotating `HttpOnly` refresh cookies (with an optional dev-only demo accounts hint toggle).
 
 ### Known Limitations
 
 - **Single-Instance WebSocket Hub:** Live broadcast uses an in-process FastAPI connection manager (with 2s TanStack Query polling fallback); multi-instance horizontal scaling requires Redis Pub/Sub or Postgres `LISTEN/NOTIFY` (detailed in `DECISIONS.md`).
 - **No Facilitator Handoff:** Per spec, if the facilitator disconnects permanently, no transfer flow exists; reconnecting restores full facilitator control.
-- **Intentionally Out of Scope:** Sign-up/passwords, email/notifications, billing, third-party integrations, Private To-Dos, Long-Term Issues, CRUD for teams/users/Measurables/Rocks, and a meeting history page.
+- **Intentionally Out of Scope:** Self-service sign-up/registration, password reset/change flows, email/notifications, billing, third-party integrations, Private To-Dos, Long-Term Issues, CRUD for teams/users/Measurables/Rocks, and a meeting history page.
 
 ---
 

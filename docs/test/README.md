@@ -7,8 +7,8 @@
 
 ## 2. Database Fixture & Isolation Strategy
 - `apps/api/tests/conftest.py` applies Alembic migrations once per session and resets PostgreSQL (`TRUNCATE ... RESTART IDENTITY CASCADE`) + reloads `apps/api/seed/seed.json` before every DB-backed test.
-- Each test runs against a real PostgreSQL 16 instance (never SQLite), proving `CHECK` constraints, functional case-insensitive email uniqueness, and partial unique indexes (`uq_issues_unsolved_source`, `uq_meetings_one_active_per_team`).
-- Concurrency tests (`test_make_issue_from_measurable_20x_concurrent_atomic_dedup`) synchronize 20 threads behind a `threading.Barrier(20)` so all 20 requests hit PostgreSQL simultaneously.
+- Each test runs against a real PostgreSQL 16 instance (never SQLite), proving `CHECK` constraints, functional case-insensitive email uniqueness, and partial unique indexes (`uq_issues_unsolved_source`, `uq_issues_unsolved_source_rock`, `uq_issues_unsolved_source_todo`, `uq_meetings_one_active_per_team`).
+- Concurrency and bonus tests (`test_scorecard.py`, `test_bonus_features.py`) synchronize 20 threads behind a `threading.Barrier(20)` for atomic Make it an Issue deduplication across Measurables, Rocks, and To-Dos, verify `409 STALE_VERSION` optimistic locking on scores and Issue priority, and assert append-only audit trail logging & RBAC.
 
 ## 3. Running Tests Unattended
 ```bash

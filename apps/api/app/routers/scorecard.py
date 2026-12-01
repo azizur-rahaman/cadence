@@ -2,24 +2,22 @@
 
 from __future__ import annotations
 
-import uuid
 from datetime import date
 from decimal import Decimal
 from typing import cast
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
-from sqlalchemy import select, text
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from app.audit import record_audit_log, resolve_expected_version
 from app.auth.deps import TeamAccessContext, require_team_read, require_team_write
 from app.clock import Clock, get_clock
 from app.db import get_db
 from app.dto import (
     ApiErrorResponse,
     ApiResponse,
-    IssueDto,
-    IssueSourceDto,
     MakeIssueFromMeasurableRequestDto,
     MakeIssueFromMeasurableResponseDto,
     MeasurableGoalDto,
@@ -31,6 +29,7 @@ from app.dto import (
     ok,
 )
 from app.errors import AppError
+from app.issue_helpers import atomic_escalate_issue, build_issue_dto
 from app.models import Company, Issue, Measurable, Score, User
 from app.realtime.hub import notify_team_workspace_change
 from app.rules import (
@@ -90,32 +89,6 @@ def _get_team_tz(db: Session, company_id: str):
     return get_company_tz(company.timezone if company is not None else None)
 
 
-def _build_issue_dto(
-    issue: Issue, owner_name: str, measurable_name: str | None = None
-) -> IssueDto:
-    source = (
-        IssueSourceDto(
-            measurable_id=issue.source_measurable_id,
-            measurable_name=measurable_name,
-            week_start=issue.source_week_start,
-        )
-        if issue.source_measurable_id is not None and issue.source_week_start is not None
-        else None
-    )
-    return IssueDto(
-        id=issue.id,
-        team_id=issue.team_id,
-        title=issue.title,
-        owner_id=issue.owner_id,
-        owner_name=owner_name,
-        priority=issue.priority,
-        created_at=issue.created_at,
-        solved_at=issue.solved_at,
-        resolution_note=issue.resolution_note,
-        source=source,
-    )
-
-
 @router.get(
     "/scorecard",
     response_model=ApiResponse[ScorecardResponseDto],
@@ -155,7 +128,7 @@ def get_scorecard(
         else {}
     )
 
-    score_map: dict[tuple[str, date], Decimal] = {}
+    score_map: dict[tuple[str, date], tuple[Decimal, int]] = {}
     unsolved_issue_map: dict[tuple[str, date], str] = {}
     if measurable_ids:
         score_rows = (
@@ -170,7 +143,7 @@ def get_scorecard(
             .all()
         )
         for s in score_rows:
-            score_map[(s.measurable_id, s.week_start)] = s.value
+            score_map[(s.measurable_id, s.week_start)] = (s.value, s.version)
 
         linked_issues = (
             db.execute(
@@ -191,7 +164,9 @@ def get_scorecard(
         rule_goal = _to_rule_goal(m)
         cells: list[ScoreCellDto] = []
         for w in weeks:
-            raw_val = score_map.get((m.id, w))
+            score_entry = score_map.get((m.id, w))
+            raw_val = score_entry[0] if score_entry is not None else None
+            cell_version = score_entry[1] if score_entry is not None else None
             cell_status = evaluate_measurable_status(
                 rule_goal,
                 raw_val,
@@ -203,6 +178,7 @@ def get_scorecard(
                     week_start=w.isoformat(),
                     value=float(raw_val) if raw_val is not None else None,
                     status=cell_status,
+                    version=cell_version,
                     unsolved_issue_id=unsolved_issue_map.get((m.id, w)),
                 )
             )
@@ -243,6 +219,7 @@ def get_scorecard(
         401: {"model": ApiErrorResponse},
         403: {"model": ApiErrorResponse},
         404: {"model": ApiErrorResponse},
+        409: {"model": ApiErrorResponse},
         422: {"model": ApiErrorResponse},
     },
 )
@@ -251,13 +228,15 @@ def upsert_score(
     week_start: date,
     body: UpsertScoreRequestDto,
     request: Request,
+    response: Response,
     background_tasks: BackgroundTasks,
     ctx: TeamAccessContext = Depends(require_team_write),
     db: Session = Depends(get_db),
     clock: Clock = Depends(get_clock),
 ) -> ApiResponse[UpsertScoreResponseDto]:
-    """Create or update a weekly score cell and return its server-computed status."""
+    """Create or update a weekly score cell with optional optimistic locking."""
     _ensure_monday(week_start)
+    expected_version = resolve_expected_version(request, body.expected_version, min_version=0)
 
     measurable = db.execute(
         select(Measurable).where(
@@ -272,18 +251,96 @@ def upsert_score(
             message="Measurable not found.",
         )
 
-    stmt = pg_insert(Score).values(
-        measurable_id=measurable.id,
-        week_start=week_start,
-        value=body.value,
-    )
-    db.execute(
-        stmt.on_conflict_do_update(
-            index_elements=["measurable_id", "week_start"],
-            set_={"value": stmt.excluded.value},
+    existing = db.execute(
+        select(Score).where(
+            Score.measurable_id == measurable.id,
+            Score.week_start == week_start,
         )
+    ).scalar_one_or_none()
+    before_state = (
+        {"value": float(existing.value), "version": existing.version}
+        if existing is not None
+        else None
+    )
+
+    if expected_version == 0:
+        ins_stmt = (
+            pg_insert(Score)
+            .values(measurable_id=measurable.id, week_start=week_start, value=body.value, version=1)
+            .on_conflict_do_nothing(index_elements=["measurable_id", "week_start"])
+            .returning(Score.version)
+        )
+        new_version = db.execute(ins_stmt).scalar_one_or_none()
+        if new_version is None:
+            current = db.execute(
+                select(Score).where(
+                    Score.measurable_id == measurable.id, Score.week_start == week_start
+                )
+            ).scalar_one()
+            raise AppError(
+                status_code=status.HTTP_409_CONFLICT,
+                code="STALE_VERSION",
+                message="This score was already updated by another teammate. Refresh and retry.",
+                fields={"current_version": str(current.version)},
+            )
+    elif expected_version is not None:
+        upd_stmt = (
+            update(Score)
+            .where(
+                Score.measurable_id == measurable.id,
+                Score.week_start == week_start,
+                Score.version == expected_version,
+            )
+            .values(value=body.value, version=Score.version + 1)
+            .returning(Score.version)
+        )
+        new_version = db.execute(upd_stmt).scalar_one_or_none()
+        if new_version is None:
+            current = db.execute(
+                select(Score).where(
+                    Score.measurable_id == measurable.id, Score.week_start == week_start
+                )
+            ).scalar_one_or_none()
+            current_ver = str(current.version) if current is not None else "0"
+            raise AppError(
+                status_code=status.HTTP_409_CONFLICT,
+                code="STALE_VERSION",
+                message="This score was modified by another teammate. Refresh and retry.",
+                fields={"current_version": current_ver},
+            )
+    else:
+        stmt = pg_insert(Score).values(
+            measurable_id=measurable.id,
+            week_start=week_start,
+            value=body.value,
+            version=1,
+        )
+        upsert_stmt = stmt.on_conflict_do_update(
+            index_elements=["measurable_id", "week_start"],
+            set_={"value": stmt.excluded.value, "version": Score.version + 1},
+        ).returning(Score.version)
+        new_version = db.execute(upsert_stmt).scalar_one()
+
+    record_audit_log(
+        db,
+        company_id=ctx.team.company_id,
+        team_id=ctx.team.id,
+        actor_id=ctx.user.id,
+        action="score.upserted",
+        entity_type="score",
+        entity_id=f"{measurable.id}:{week_start.isoformat()}",
+        before_state=before_state,
+        after_state={
+            "measurable_id": measurable.id,
+            "week_start": week_start.isoformat(),
+            "value": float(body.value),
+            "version": new_version,
+        },
+        request=request,
+        clock=clock,
     )
     db.commit()
+    response.headers["ETag"] = f'"{new_version}"'
 
     tz = _get_team_tz(db, ctx.team.company_id)
     current_week = week_start_of(clock.now(), tz)
@@ -307,6 +364,7 @@ def upsert_score(
         week_start=week_start.isoformat(),
         value=float(body.value),
         status=cell_status,
+        version=new_version,
         unsolved_issue_id=unsolved_issue_id,
     )
     notify_team_workspace_change(background_tasks, ctx.team.id, "scorecard", db)
@@ -375,53 +433,29 @@ def make_issue_from_measurable(
         )
 
     title = format_issue_title_from_measurable(measurable.name, body.week_start)
-    new_issue_id = f"iss_{uuid.uuid4().hex[:12]}"
-
-    insert_stmt = (
-        pg_insert(Issue)
-        .values(
-            id=new_issue_id,
-            team_id=ctx.team.id,
-            title=title,
-            owner_id=ctx.user.id,
-            priority=None,
-            created_at=now,
-            solved_at=None,
-            resolution_note=None,
-            source_measurable_id=measurable.id,
-            source_week_start=body.week_start,
-        )
-        .on_conflict_do_nothing(
-            index_elements=["source_measurable_id", "source_week_start"],
-            index_where=text("solved_at IS NULL AND source_measurable_id IS NOT NULL"),
-        )
-        .returning(Issue.id)
+    created, issue = atomic_escalate_issue(
+        db,
+        team=ctx.team,
+        actor=ctx.user,
+        title=title,
+        audit_action="issue.escalated_from_measurable",
+        request=request,
+        clock=clock,
+        source_measurable_id=measurable.id,
+        source_week_start=body.week_start,
+        audit_after_extra={
+            "source_measurable_id": measurable.id,
+            "source_week_start": body.week_start.isoformat(),
+        },
     )
-    inserted_id = db.execute(insert_stmt).scalar_one_or_none()
-    db.commit()
+    response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
 
-    if inserted_id is not None:
-        created = True
-        response.status_code = status.HTTP_201_CREATED
-        issue = db.get(Issue, inserted_id)
-    else:
-        created = False
-        response.status_code = status.HTTP_200_OK
-        issue = db.execute(
-            select(Issue).where(
-                Issue.source_measurable_id == measurable.id,
-                Issue.source_week_start == body.week_start,
-                Issue.solved_at.is_(None),
-            )
-        ).scalar_one()
-
-    assert issue is not None
     owner = db.get(User, issue.owner_id)
     owner_name = owner.name if owner is not None else issue.owner_id
 
     payload = MakeIssueFromMeasurableResponseDto(
         created=created,
-        issue=_build_issue_dto(issue, owner_name, measurable_name=measurable.name),
+        issue=build_issue_dto(issue, owner_name, measurable_name=measurable.name),
     )
     notify_team_workspace_change(background_tasks, ctx.team.id, "issues", db)
     return ok(payload, request=request, clock=clock)
