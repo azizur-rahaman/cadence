@@ -3,13 +3,72 @@
 **Measure. Commit. Resolve.**  
 Cadence is an EOS / Level 10 workspace where leadership teams track weekly **Measurables** (13-week Scorecard), quarterly **Rocks & Milestones**, weekly **To-Dos**, and prioritized **Issues**, and run timed, real-time synchronized **Level 10 Meetings** across browsers.
 
-> **[Visual Walkthrough & Engineering Deep-Dive → `docs/WALKTHROUGH.md`](./docs/WALKTHROUGH.md)** *(9 annotated screenshots in [`screenshots/`](./screenshots/))*
+> **[Full Annotated Walkthrough & Engineering Deep-Dive → `docs/WALKTHROUGH.md`](./docs/WALKTHROUGH.md)**
 
-<p align="center">
-  <a href="./docs/WALKTHROUGH.md">
-    <img src="./screenshots/06-live-meeting-sync.png" alt="Cadence Live Two-Browser Level 10 Meeting Sync" width="95%" />
-  </a>
-</p>
+### Visual Tour (`screenshots/`)
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <a href="./docs/WALKTHROUGH.md#1-authentication--seeded-rbac-personas-login">
+        <img src="./screenshots/01-login-rbac.png" alt="Login and RBAC Personas" width="100%" />
+      </a>
+      <br /><sub><b>1. Sign-In &amp; RBAC Personas</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="./docs/WALKTHROUGH.md#2-team-workspace--13-week-scorecard-">
+        <img src="./screenshots/02-team-scorecard.png" alt="Team Workspace and 13-Week Scorecard" width="100%" />
+      </a>
+      <br /><sub><b>2. Team Page &amp; 13-Week Scorecard</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="./docs/WALKTHROUGH.md#3-prioritized-issues-ids--follow-up-to-dos">
+        <img src="./screenshots/03-issues-ids.png" alt="Prioritized Issues IDS and Source Traceability" width="100%" />
+      </a>
+      <br /><sub><b>3. Issues (IDS) &amp; Source Links</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <a href="./docs/WALKTHROUGH.md#4-weekly-to-dos-90-target--overdue-escalation-bonus">
+        <img src="./screenshots/04-todos.png" alt="Weekly To-Dos and Overdue Escalation" width="100%" />
+      </a>
+      <br /><sub><b>4. To-Dos (90% Target) &amp; Escalation</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="./docs/WALKTHROUGH.md#5-quarterly-rocks-2026-q4-milestones--rock-escalation-bonus">
+        <img src="./screenshots/05-rocks-milestones.png" alt="Quarterly Rocks and Expandable Milestones" width="100%" />
+      </a>
+      <br /><sub><b>5. 2026-Q4 Rocks &amp; Milestones</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="./docs/WALKTHROUGH.md#6-live-two-browser-level-10-meeting-sync-meetingsid">
+        <img src="./screenshots/06-live-meeting-sync.png" alt="Two-Browser Live Level 10 Meeting Sync" width="100%" />
+      </a>
+      <br /><sub><b>6. Live Two-Browser Meeting Sync</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <a href="./docs/WALKTHROUGH.md#7-immutable-meeting-summary">
+        <img src="./screenshots/07-meeting-summary.png" alt="Immutable Level 10 Meeting Summary" width="100%" />
+      </a>
+      <br /><sub><b>7. Immutable Meeting Summary</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="./docs/WALKTHROUGH.md#8-append-only-team-audit-trail-bonus">
+        <img src="./screenshots/08-audit-trail-drawer.png" alt="Activity and Audit Trail Drawer" width="100%" />
+      </a>
+      <br /><sub><b>8. Activity &amp; Audit Trail Drawer</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="./docs/WALKTHROUGH.md#9-cross-device-responsiveness-360px--1280px">
+        <img src="./screenshots/09-mobile-responsive.png" alt="Mobile Responsive 375px Scorecard and Rocks" width="100%" />
+      </a>
+      <br /><sub><b>9. Mobile Responsive (375px)</b></sub>
+    </td>
+  </tr>
+</table>
 
 ### Why Cadence Stands Out
 - **Deterministic Pure-Python Rules Engine:** All status/target math lives in `apps/api/app/rules/` (0 FastAPI/SQLAlchemy imports), using `Decimal` `ROUND_HALF_UP`, `America/Chicago` calendar boundaries (Nov 1 DST tested), and an AST-enforced clock abstraction (`FrozenClock` vs. `LiveClock(APP_NOW)`).
