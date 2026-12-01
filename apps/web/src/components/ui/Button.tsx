@@ -48,6 +48,7 @@ export function buttonClassName({
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focused focus-visible:ring-offset-2",
     "disabled:cursor-not-allowed disabled:bg-surface-hovered disabled:text-text-disabled disabled:hover:bg-surface-hovered",
     VARIANT_CLASSES[variant],
+    variant !== "link" && "shrink-0 whitespace-nowrap",
     variant !== "link" && SIZE_CLASSES[size],
     className,
   );

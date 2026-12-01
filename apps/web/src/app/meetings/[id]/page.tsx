@@ -164,20 +164,20 @@ function LiveMeetingContent({
     <main className="mx-auto max-w-[1400px] px-4 py-5 sm:px-6 lg:px-8">
       {/* Top Meeting Control Bar */}
       <Card className="p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs font-medium text-text-subtle transition-colors hover:bg-surface-hovered hover:text-text"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-2 py-1 text-xs font-medium text-text-subtle transition-colors hover:bg-surface-hovered hover:text-text"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Team Page
             </Link>
-            <div className="h-4 w-px bg-border" aria-hidden="true" />
+            <div className="hidden h-4 w-px bg-border sm:block" aria-hidden="true" />
             <AgendaBar section={meeting.section} />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex w-full flex-wrap items-center justify-between gap-2.5 sm:w-auto sm:justify-end">
             <MeetingTimer
               section={meeting.section}
               timer={meeting.timer}

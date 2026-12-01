@@ -51,7 +51,7 @@ export function ActiveSessionsModal({ open, onClose }: ActiveSessionsModalProps)
       role="dialog"
       aria-modal="true"
       aria-labelledby="sessions-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-text/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
       onClick={onClose}
     >
       <Card

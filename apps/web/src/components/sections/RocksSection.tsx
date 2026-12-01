@@ -148,7 +148,7 @@ export function RocksSection({ teamId, readOnly = false }: RocksSectionProps) {
                 key={rock.id}
                 className="px-4 py-3 transition-colors duration-150 hover:bg-surface-hovered"
               >
-                <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                   <div className="flex min-w-0 flex-1 items-start gap-2">
                     <button
                       type="button"
@@ -167,7 +167,7 @@ export function RocksSection({ teamId, readOnly = false }: RocksSectionProps) {
                         <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                       )}
                     </button>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <Target className="h-4 w-4 shrink-0 text-discovery" aria-hidden="true" />
                         <span className="font-mono text-xs text-text-subtlest">
@@ -175,7 +175,7 @@ export function RocksSection({ teamId, readOnly = false }: RocksSectionProps) {
                         </span>
                         <span className="text-sm font-medium text-text">{rock.title}</span>
                       </div>
-                      <div className="mt-1 flex items-center gap-2 text-xs text-text-subtlest">
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-text-subtlest">
                         <span className="inline-flex items-center gap-1.5">
                           <Avatar name={rock.owner_name} seed={rock.owner_id} size="xs" />
                           {rock.owner_name}
@@ -190,9 +190,9 @@ export function RocksSection({ teamId, readOnly = false }: RocksSectionProps) {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-4">
+                  <div className="flex flex-wrap items-center gap-2.5 pl-7 sm:shrink-0 sm:gap-4 sm:pl-0">
                     {/* Thin 4px ADS Progress Bar */}
-                    <div className="flex w-36 items-center gap-2">
+                    <div className="flex min-w-[110px] max-w-[156px] flex-1 items-center gap-2 sm:w-36 sm:flex-none">
                       <div className="h-1 flex-1 overflow-hidden rounded-full bg-surface-pressed">
                         <div
                           className={cn(
@@ -212,7 +212,7 @@ export function RocksSection({ teamId, readOnly = false }: RocksSectionProps) {
                     </div>
 
                     <Badge variant={badge.variant}>
-                      <StatusIcon className="h-3 w-3" aria-hidden="true" />
+                      <StatusIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
                       {badge.label}
                     </Badge>
 
@@ -223,7 +223,7 @@ export function RocksSection({ teamId, readOnly = false }: RocksSectionProps) {
                           appearance="subtle"
                           title={`Linked to unsolved Issue ${rock.unsolved_issue_id}`}
                         >
-                          <Link2 className="h-3 w-3" aria-hidden="true" />
+                          <Link2 className="h-3 w-3 shrink-0" aria-hidden="true" />
                           Issue
                         </Badge>
                       ) : !readOnly ? (
@@ -236,7 +236,7 @@ export function RocksSection({ teamId, readOnly = false }: RocksSectionProps) {
                           onClick={() => makeIssueMutation.mutate(rock.id)}
                           className="border-danger-lozenge text-danger-text hover:bg-danger hover:text-text-inverse"
                         >
-                          <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                          <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
                           Make Issue
                         </Button>
                       ) : null
@@ -246,11 +246,11 @@ export function RocksSection({ teamId, readOnly = false }: RocksSectionProps) {
 
                 {/* Expandable Milestones */}
                 {expanded && hasMilestones ? (
-                  <ul className="mt-2.5 ml-7 space-y-1 border-l-2 border-border pl-3.5">
+                  <ul className="mt-2.5 ml-3 space-y-1 border-l-2 border-border pl-2.5 sm:ml-7 sm:pl-3.5">
                     {rock.milestones.map((ms) => (
                       <li
                         key={ms.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-xs bg-surface-sunken px-3 py-1.5 text-xs"
+                        className="flex flex-col gap-1.5 rounded-xs bg-surface-sunken px-3 py-1.5 text-xs sm:flex-row sm:items-center sm:justify-between sm:gap-2"
                       >
                         <div className="flex items-center gap-2">
                           {ms.done ? (

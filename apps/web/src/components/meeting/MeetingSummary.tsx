@@ -62,14 +62,14 @@ export function MeetingSummary({ meeting }: MeetingSummaryProps) {
             · Facilitated by {meeting.facilitator_name}
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2 rounded-sm border border-border bg-surface px-3.5 py-2 shadow-card">
-            <Star className="h-4 w-4 text-warning" aria-hidden="true" />
+            <Star className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
             <div>
-              <div className="text-[11px] font-medium uppercase tracking-wide text-text-subtlest">
+              <div className="whitespace-nowrap text-[11px] font-medium uppercase tracking-wide text-text-subtlest">
                 Avg Rating
               </div>
-              <div className="text-base font-bold leading-5 tabular-nums text-text">
+              <div className="whitespace-nowrap text-base font-bold leading-5 tabular-nums text-text">
                 {summary.rating !== null ? `${summary.rating.toFixed(1)} / 10` : "No ratings"}
               </div>
             </div>

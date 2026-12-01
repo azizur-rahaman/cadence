@@ -116,7 +116,7 @@ export function AppSidebar<T extends string>({
       {mobileOpen ? (
         <div className="fixed inset-0 z-40 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-text/45"
+            className="fixed inset-0 bg-black/45 backdrop-blur-[1px]"
             aria-hidden="true"
             onClick={onCloseMobile}
           />

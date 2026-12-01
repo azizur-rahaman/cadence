@@ -69,7 +69,12 @@ export function Avatar({
         <span
           aria-hidden="true"
           className={cn(
-            "absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-surface",
+            "absolute rounded-full ring-surface",
+            size === "xs"
+              ? "-bottom-0.5 -right-0.5 h-1.5 w-1.5 ring-1"
+              : size === "sm"
+                ? "-bottom-0.5 -right-0.5 h-2 w-2 ring-[1.5px]"
+                : "-bottom-0.5 -right-0.5 h-2.5 w-2.5 ring-2",
             online ? "bg-success" : "bg-text-disabled",
           )}
         />
