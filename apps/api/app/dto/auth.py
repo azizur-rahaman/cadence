@@ -84,23 +84,6 @@ class LogoutResponseDto(BaseModel):
     revoked_count: int = 1
 
 
-class ChangePasswordRequestDto(BaseModel):
-    current_password: str = Field(..., min_length=1, max_length=128)
-    new_password: str = Field(..., min_length=8, max_length=128)
-
-    @field_validator("new_password")
-    @classmethod
-    def check_new_password(cls, v: str) -> str:
-        if not v.strip() or len(v) < 8:
-            raise ValueError("New password must be at least 8 characters.")
-        return v
-
-
-class ChangePasswordResponseDto(BaseModel):
-    changed: bool = True
-    revoked_other_sessions: int
-
-
 class WsTicketRequestDto(BaseModel):
     meeting_id: str = Field(..., min_length=1, max_length=128)
 

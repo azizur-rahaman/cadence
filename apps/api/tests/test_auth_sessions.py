@@ -146,7 +146,7 @@ def test_csrf_protection_on_cookie_endpoints(api_client: TestClient) -> None:
     assert no_hdr_logout.status_code == 403
 
 
-def test_logout_active_sessions_revocation_and_change_password(
+def test_logout_and_active_sessions_revocation(
     api_client: TestClient, frozen_clock: FrozenClock
 ) -> None:
     acc_dev1, ref_dev1, ses_dev1 = _login(api_client, user_agent="Laptop Chrome")
@@ -175,33 +175,9 @@ def test_logout_active_sessions_revocation_and_change_password(
         == 401
     )
 
-    # Change password revokes any other active sessions and requires new password on next login
+    # Start a 3rd device session before testing logout & logout-all
     frozen_clock.advance(seconds=5)
     acc_dev3, _, _ = _login(api_client, user_agent="Tablet")
-    cp_res = api_client.post(
-        "/api/v1/auth/change-password",
-        headers={"Authorization": f"Bearer {acc_dev1}"},
-        json={
-            "current_password": "CadenceDemo!2026",
-            "new_password": "NewStrongPassword!99",
-        },
-    )
-    assert cp_res.status_code == 200
-    assert cp_res.json()["data"]["revoked_other_sessions"] == 1
-    assert (
-        api_client.get("/api/v1/me", headers={"Authorization": f"Bearer {acc_dev3}"}).status_code
-        == 401
-    )
-
-    # Old password fails; new password succeeds
-    assert (
-        api_client.post(
-            "/api/v1/auth/login",
-            json={"email": "blake@acme.test", "password": "CadenceDemo!2026"},
-        ).status_code
-        == 401
-    )
-    new_acc, _, _ = _login(api_client, password="NewStrongPassword!99")
 
     # Logout Device 1 revokes its session and invalidates acc_dev1
     api_client.cookies.set("cadence_refresh_token", ref_dev1)
@@ -212,13 +188,13 @@ def test_logout_active_sessions_revocation_and_change_password(
         == 401
     )
 
-    # Logout-all revokes remaining sessions
+    # Logout-all revokes remaining active sessions
     all_res = api_client.post(
-        "/api/v1/auth/logout-all", headers={"Authorization": f"Bearer {new_acc}"}
+        "/api/v1/auth/logout-all", headers={"Authorization": f"Bearer {acc_dev3}"}
     )
     assert all_res.status_code == 200
     assert (
-        api_client.get("/api/v1/me", headers={"Authorization": f"Bearer {new_acc}"}).status_code
+        api_client.get("/api/v1/me", headers={"Authorization": f"Bearer {acc_dev3}"}).status_code
         == 401
     )
 
