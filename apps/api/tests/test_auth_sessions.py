@@ -269,3 +269,19 @@ def test_ws_ticket_expiry(api_client: TestClient, frozen_clock: FrozenClock) -> 
     ):
         pass
     assert exc.value.code == 4401
+
+
+def test_refresh_401_clears_stale_auth_cookies(api_client: TestClient) -> None:
+    """Stale/revoked refresh cookies must be cleared on 401 so middleware never loops."""
+    api_client.cookies.set("cadence_refresh_token", "stale-nonexistent-token")
+    api_client.cookies.set("cadence_session", "1")
+    res = api_client.post("/api/v1/auth/refresh", headers=CSRF_HEADERS)
+    assert res.status_code == 401
+    assert res.json()["success"] is False
+    set_cookie_headers = res.headers.get_list("set-cookie")
+    assert any(
+        h.startswith("cadence_refresh_token=") and "Max-Age=0" in h for h in set_cookie_headers
+    )
+    assert any(
+        h.startswith("cadence_session=") and "Max-Age=0" in h for h in set_cookie_headers
+    )

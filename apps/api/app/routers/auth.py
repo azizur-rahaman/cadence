@@ -55,7 +55,7 @@ from app.dto import (
     WsTicketResponseDto,
     ok,
 )
-from app.errors import AppError
+from app.errors import AppError, build_error_response
 from app.models import AuthSession, Meeting, User
 
 router = APIRouter(tags=["Auth"])
@@ -248,7 +248,7 @@ def refresh_session(
     response: Response,
     db: Session = Depends(get_db),
     clock: Clock = Depends(get_clock),
-) -> ApiResponse[LoginResponseDto]:
+) -> ApiResponse[LoginResponseDto] | Response:
     """Rotate HttpOnly refresh cookie and return a fresh short-lived JWT access token."""
     enforce_cookie_csrf(request)
     settings = get_settings()
@@ -263,9 +263,17 @@ def refresh_session(
             user_agent=extract_user_agent(request),
             ip_address=extract_client_ip(request),
         )
-    except AppError:
-        _clear_auth_cookies(response)
-        raise
+    except AppError as exc:
+        err_response = build_error_response(
+            request,
+            status_code=exc.status_code,
+            code=exc.code,
+            message=exc.message,
+            fields=exc.fields,
+            headers=exc.headers,
+        )
+        _clear_auth_cookies(err_response)
+        return err_response
 
     _set_auth_cookies(response, raw_refresh_token=next_raw_refresh)
     payload = _build_token_response(user=user, session=new_session, now=now, db=db)

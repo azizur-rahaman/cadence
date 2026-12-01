@@ -34,6 +34,25 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
   lg: "h-10 px-4 text-sm",
 };
 
+export function buttonClassName({
+  variant = "primary",
+  size = "md",
+  className,
+}: {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  className?: string;
+} = {}): string {
+  return cn(
+    "inline-flex items-center justify-center gap-1.5 rounded-sm font-medium leading-none transition-colors duration-150",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focused focus-visible:ring-offset-2",
+    "disabled:cursor-not-allowed disabled:bg-surface-hovered disabled:text-text-disabled disabled:hover:bg-surface-hovered",
+    VARIANT_CLASSES[variant],
+    variant !== "link" && SIZE_CLASSES[size],
+    className,
+  );
+}
+
 export function Button({
   className,
   variant = "primary",
@@ -44,14 +63,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-sm font-medium leading-none transition-colors duration-150",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focused focus-visible:ring-offset-2",
-        "disabled:cursor-not-allowed disabled:bg-surface-hovered disabled:text-text-disabled disabled:hover:bg-surface-hovered",
-        VARIANT_CLASSES[variant],
-        variant !== "link" && SIZE_CLASSES[size],
-        className,
-      )}
+      className={buttonClassName({ variant, size, className })}
       {...props}
     />
   );

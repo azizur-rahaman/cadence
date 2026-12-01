@@ -23,7 +23,11 @@ export function middleware(request: NextRequest) {
       const target = sanitizeNext(request.nextUrl.searchParams.get("next"));
       return NextResponse.redirect(new URL(target, request.url));
     }
-    return NextResponse.next();
+    const res = NextResponse.next();
+    if (reason && hasSessionCookie) {
+      res.cookies.delete(SESSION_HINT_COOKIE);
+    }
+    return res;
   }
 
   if (!hasSessionCookie) {

@@ -8,7 +8,7 @@ import { ChevronDown, LogOut, ShieldCheck, Video } from "lucide-react";
 import { ActiveSessionsModal } from "@/components/auth/ActiveSessionsModal";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClassName } from "@/components/ui/Button";
 import { fetchActiveMeeting, startMeeting } from "@/lib/api";
 import type { RoleType } from "@/lib/types";
 import { formatRoleLabel } from "@/lib/utils";
@@ -139,15 +139,16 @@ export function AppHeader() {
                   In Live Meeting
                 </Badge>
               ) : (
-                <Link href={`/meetings/${activeMeeting.id}`}>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    className="bg-success text-text-inverse hover:bg-success-hover"
-                  >
-                    <span className="h-2 w-2 rounded-full bg-text-inverse" aria-hidden="true" />
-                    Join Live Meeting
-                  </Button>
+                <Link
+                  href={`/meetings/${activeMeeting.id}`}
+                  className={buttonClassName({
+                    variant: "primary",
+                    size: "sm",
+                    className: "bg-success text-text-inverse hover:bg-success-hover",
+                  })}
+                >
+                  <span className="h-2 w-2 rounded-full bg-text-inverse" aria-hidden="true" />
+                  Join Live Meeting
                 </Link>
               )
             ) : (

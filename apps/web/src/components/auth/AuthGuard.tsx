@@ -15,11 +15,11 @@ export function AuthGuard({ children }: { children: ReactNode }) {
     if (!token || !user) {
       const search = typeof window !== "undefined" ? window.location.search : "";
       const nextTarget = `${pathname || "/"}${search}`;
-      const loginHref =
-        nextTarget && nextTarget !== "/"
-          ? `/login?next=${encodeURIComponent(nextTarget)}`
-          : "/login";
-      router.replace(loginHref);
+      const params = new URLSearchParams({ reason: "expired" });
+      if (nextTarget && nextTarget !== "/") {
+        params.set("next", nextTarget);
+      }
+      router.replace(`/login?${params.toString()}`);
     }
   }, [isLoadingSession, pathname, router, token, user]);
 

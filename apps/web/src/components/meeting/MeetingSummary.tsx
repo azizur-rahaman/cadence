@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle2, Clock, Star, Users, XCircle } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { buttonClassName } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { fetchIssues, fetchScorecard } from "@/lib/api";
 import type { IssueDto, MeasurableRowDto, MeetingStateDto } from "@/lib/types";
@@ -74,11 +74,9 @@ export function MeetingSummary({ meeting }: MeetingSummaryProps) {
               </div>
             </div>
           </div>
-          <Link href="/">
-            <Button variant="secondary" size="sm">
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Back to Team Page
-            </Button>
+          <Link href="/" className={buttonClassName({ variant: "secondary", size: "sm" })}>
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            Back to Team Page
           </Link>
         </div>
       </Card>
