@@ -2,8 +2,6 @@
 
 from app.dto.auth import (
     AuthSessionDto,
-    ChangePasswordRequestDto,
-    ChangePasswordResponseDto,
     HealthDto,
     LoginRequestDto,
     LoginResponseDto,
@@ -70,8 +68,6 @@ __all__ = [
     "ApiErrorResponse",
     "ApiResponse",
     "AuthSessionDto",
-    "ChangePasswordRequestDto",
-    "ChangePasswordResponseDto",
     "CreateIssueRequestDto",
     "CreateTodoRequestDto",
     "ErrorDetailDto",
