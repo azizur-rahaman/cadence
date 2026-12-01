@@ -86,6 +86,7 @@ Run **`make test`** to execute all four verification layers unattended against a
 4. **Two-Browser E2E (`Playwright`):** Facilitator (`u2`) starts a meeting and advances Scorecard → IDS → Conclude → End while Browser 2 (`u3`) stays synced within ≤ 2s and recovers state after reload.
 
 - **Clock & Fixture Strategy:** Tests reset to a clean seeded state and inject `FrozenClock(APP_NOW)` (zero drift, manually advanceable via `.advance()` for timer-overrun tests). The live API uses `LiveClock(APP_NOW)` (`APP_NOW + monotonic elapsed`) so meeting timers tick smoothly while starting deterministically. See [`docs/test/README.md`](./docs/test/README.md) for details.
+- **Bonus Capabilities Implemented:** Off-track Rock & overdue To-Do **"Make it an Issue"** escalation (with matching partial-unique deduplication), `version`/`If-Match` **optimistic locking** (`409 STALE_VERSION`) for scores and Issue priority, append-only team **Audit Trail** (`GET /api/v1/teams/{team_id}/audit-logs` + `Activity` drawer), and a **1,000-company multi-tenant scaling strategy** in [`DECISIONS.md`](./DECISIONS.md).
 - **Failure Artifact:** Inspect the deliberately captured Playwright failure trace with:
   ```bash
   npx playwright show-trace artifacts/failure-trace.zip
