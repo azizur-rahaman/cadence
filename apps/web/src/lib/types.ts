@@ -56,7 +56,38 @@ export interface UserWithTeamsDto extends UserDto {
 export interface LoginResponseDto {
   access_token: string;
   token_type: "bearer";
+  expires_in: number;
+  session_id: string;
   user: UserWithTeamsDto;
+}
+
+export interface AuthSessionDto {
+  id: string;
+  user_agent: string | null;
+  ip_address: string | null;
+  created_at: string;
+  last_used_at: string;
+  expires_at: string;
+  is_current: boolean;
+}
+
+export interface SessionListDto {
+  items: AuthSessionDto[];
+}
+
+export interface LogoutResponseDto {
+  revoked: boolean;
+  revoked_count: number;
+}
+
+export interface ChangePasswordResponseDto {
+  changed: boolean;
+  revoked_other_sessions: number;
+}
+
+export interface WsTicketResponseDto {
+  ticket: string;
+  expires_in: number;
 }
 
 export type GoalType = "at_least" | "at_most" | "between" | "exactly";

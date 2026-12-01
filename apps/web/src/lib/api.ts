@@ -1,17 +1,25 @@
+import {
+  getAccessToken,
+  notifySessionExpired,
+  refreshAccessTokenSingleFlight,
+} from "./auth";
 import type {
   ActiveMeetingResponseDto,
   ApiErrorResponse,
   ApiResponse,
+  ChangePasswordResponseDto,
   HealthDto,
   IssueDto,
   IssueListDto,
   LoginResponseDto,
+  LogoutResponseDto,
   MakeIssueFromMeasurableResponseDto,
   MeetingStateDto,
   MeetingSummarySnapshotDto,
   ResponseMeta,
   RockListDto,
   ScorecardResponseDto,
+  SessionListDto,
   TeamDto,
   TeamListDto,
   TodoDto,
@@ -19,9 +27,14 @@ import type {
   UpsertScoreResponseDto,
   UserListDto,
   UserWithTeamsDto,
+  WsTicketResponseDto,
 } from "./types";
 
-export const API_BASE_URL =
+// REST requests use same-origin Next.js rewrites so HttpOnly cookies stay first-party.
+export const API_BASE_URL = "";
+
+// WebSockets connect directly to the backend API URL using single-use opaque tickets.
+export const WS_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8000";
 
 export class ApiClientError extends Error {
@@ -56,6 +69,7 @@ interface FetchOptions {
   token?: string | null;
   body?: unknown;
   signal?: AbortSignal;
+  _retried?: boolean;
 }
 
 export async function apiFetch<T>(
@@ -64,21 +78,37 @@ export async function apiFetch<T>(
 ): Promise<ApiResult<T>> {
   const headers: Record<string, string> = {
     Accept: "application/json",
+    "X-Requested-With": "XMLHttpRequest",
   };
   if (options.body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
-  if (options.token) {
-    headers["Authorization"] = `Bearer ${options.token}`;
+
+  const effectiveToken = options._retried ? getAccessToken() : options.token;
+  if (effectiveToken) {
+    headers["Authorization"] = `Bearer ${effectiveToken}`;
   }
 
   const res = await fetch(`${API_BASE_URL}${path}`, {
     method: options.method ?? "GET",
     headers,
+    credentials: "include",
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     signal: options.signal,
     cache: "no-store",
   });
+
+  if (res.status === 401 && options.token && !options._retried) {
+    const refreshed = await refreshAccessTokenSingleFlight();
+    if (refreshed?.access_token) {
+      return apiFetch<T>(path, {
+        ...options,
+        token: refreshed.access_token,
+        _retried: true,
+      });
+    }
+    notifySessionExpired("expired");
+  }
 
   const requestIdHeader = res.headers.get("X-Request-Id") ?? undefined;
   let parsed: ApiResponse<T> | ApiErrorResponse | null = null;
@@ -103,17 +133,61 @@ export async function apiFetch<T>(
 }
 
 export function fetchHealth() {
-  return apiFetch<HealthDto>("/api/health");
+  return apiFetch<HealthDto>("/api/backend-health");
 }
 
-export function fetchSeededUsers() {
+export function fetchDemoUsers() {
   return apiFetch<UserListDto>("/api/v1/auth/users");
 }
 
-export function loginAsUser(userId: string) {
+export function loginWithPassword(email: string, password: string) {
   return apiFetch<LoginResponseDto>("/api/v1/auth/login", {
     method: "POST",
-    body: { user_id: userId },
+    body: { email, password },
+  });
+}
+
+export function logoutSession() {
+  return apiFetch<LogoutResponseDto>("/api/v1/auth/logout", {
+    method: "POST",
+  });
+}
+
+export function logoutAllSessions(token: string) {
+  return apiFetch<LogoutResponseDto>("/api/v1/auth/logout-all", {
+    method: "POST",
+    token,
+  });
+}
+
+export function fetchAuthSessions(token: string) {
+  return apiFetch<SessionListDto>("/api/v1/auth/sessions", { token });
+}
+
+export function revokeAuthSession(token: string, sessionId: string) {
+  return apiFetch<LogoutResponseDto>(`/api/v1/auth/sessions/${encodeURIComponent(sessionId)}`, {
+    method: "DELETE",
+    token,
+  });
+}
+
+export function changeUserPassword(
+  token: string,
+  currentPassword: string,
+  newPassword: string,
+) {
+  return apiFetch<ChangePasswordResponseDto>("/api/v1/auth/change-password", {
+    method: "POST",
+    token,
+    body: { current_password: currentPassword, new_password: newPassword },
+  });
+}
+
+export function issueWsTicket(token: string, meetingId: string) {
+  return apiFetch<WsTicketResponseDto>("/api/v1/auth/ws-ticket", {
+    method: "POST",
+    token,
+    body: { meeting_id: meetingId },
   });
 }
 

@@ -2,7 +2,7 @@
 
 All routes MUST use these dependencies/helpers rather than ad-hoc role checks.
 Invariants:
-- Missing or invalid token -> 401 UNAUTHORIZED
+- Missing, expired, tampered, or revoked token -> 401 UNAUTHORIZED
 - Non-member team access (including guessed IDs) -> 404 TEAM_NOT_FOUND
 - Observer write / facilitate / rate -> 403 FORBIDDEN
 - Admin has read/write/ownership access across ALL company teams even without
@@ -19,10 +19,11 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.auth.tokens import InvalidTokenError, verify_access_token
+from app.clock import Clock, get_clock
 from app.config import get_settings
 from app.db import get_db
 from app.errors import AppError
-from app.models import Membership, Team, User
+from app.models import AuthSession, Membership, Team, User
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -35,33 +36,76 @@ class TeamAccessContext:
     team: Team
 
 
-def authenticate_token(token: str | None, db: Session) -> User:
-    """Verify a raw Bearer/WebSocket token and load the corresponding User."""
+def authenticate_session(
+    token: str | None,
+    db: Session,
+    clock: Clock | None = None,
+) -> tuple[User, AuthSession]:
+    """Verify a Bearer JWT access token, active session row, and active User."""
     if not token:
         raise AppError(401, "UNAUTHORIZED", "Authentication token is required.")
 
+    settings = get_settings()
+    active_clock = clock or get_clock()
+    now = active_clock.now()
+
     try:
-        payload = verify_access_token(token, secret=get_settings().auth_secret)
+        payload = verify_access_token(
+            token,
+            secret=settings.auth_secret,
+            issuer=settings.auth_jwt_issuer,
+            audience=settings.auth_jwt_audience,
+            now=now,
+        )
     except InvalidTokenError as exc:
         raise AppError(401, "UNAUTHORIZED", "Invalid or expired authentication token.") from exc
 
+    session = db.get(AuthSession, payload.session_id)
+    if (
+        session is None
+        or session.user_id != payload.user_id
+        or session.revoked_at is not None
+        or now >= session.expires_at
+        or now >= session.absolute_expires_at
+    ):
+        raise AppError(401, "UNAUTHORIZED", "Session is invalid or has been revoked.")
+
     user = db.get(User, payload.user_id)
-    if user is None:
-        raise AppError(401, "UNAUTHORIZED", "Authenticated user no longer exists.")
+    if user is None or not user.is_active:
+        raise AppError(401, "UNAUTHORIZED", "Authenticated user is inactive or missing.")
+
+    return user, session
+
+
+def authenticate_token(
+    token: str | None,
+    db: Session,
+    clock: Clock | None = None,
+) -> User:
+    """Verify a raw Bearer token and load the active User."""
+    user, _ = authenticate_session(token, db, clock)
     return user
 
 
-def get_current_user(
+def get_current_session(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
     db: Session = Depends(get_db),
-) -> User:
-    """FastAPI dependency returning the authenticated User from the Bearer token."""
+    clock: Clock = Depends(get_clock),
+) -> tuple[User, AuthSession]:
+    """FastAPI dependency returning `(User, AuthSession)` from the Bearer JWT."""
     raw_token = (
         credentials.credentials
         if credentials and credentials.scheme.lower() == "bearer"
         else None
     )
-    return authenticate_token(raw_token, db)
+    return authenticate_session(raw_token, db, clock)
+
+
+def get_current_user(
+    session_ctx: tuple[User, AuthSession] = Depends(get_current_session),
+) -> User:
+    """FastAPI dependency returning the authenticated active User."""
+    return session_ctx[0]
 
 
 def assert_team_read(user: User, team_id: str, db: Session) -> Team:
@@ -135,6 +179,7 @@ def get_eligible_team_owners(team_id: str, company_id: str, db: Session) -> list
         select(User)
         .where(
             User.company_id == company_id,
+            User.is_active.is_(True),
             or_(
                 User.role == "admin",
                 (User.role == "team_member") & User.id.in_(member_subq),

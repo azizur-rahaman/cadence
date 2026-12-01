@@ -12,6 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from alembic import command
+from app.auth.rate_limit import login_rate_limiter
 from app.cli.seed import seed_database
 from app.clock import FrozenClock, get_clock, reset_default_clock
 from app.config import get_settings
@@ -40,12 +41,14 @@ def frozen_clock() -> Generator[FrozenClock, None, None]:
 @pytest.fixture()
 def seeded_db() -> Generator[Session, None, None]:
     """Reset PostgreSQL to a fresh seeded state before each DB test."""
+    login_rate_limiter.reset()
     with SessionLocal() as db:
         db.execute(
             text(
-                "TRUNCATE TABLE meeting_summaries, meeting_ratings, meeting_attendees, "
-                "todos, issues, meetings, milestones, rocks, scores, measurables, "
-                "memberships, users, teams, companies RESTART IDENTITY CASCADE"
+                "TRUNCATE TABLE ws_tickets, auth_sessions, meeting_summaries, "
+                "meeting_ratings, meeting_attendees, todos, issues, meetings, "
+                "milestones, rocks, scores, measurables, memberships, users, "
+                "teams, companies RESTART IDENTITY CASCADE"
             )
         )
         db.commit()

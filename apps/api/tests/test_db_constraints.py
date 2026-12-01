@@ -92,6 +92,8 @@ def test_db_rejects_invalid_user_role(seeded_db: Session) -> None:
             name="Bad Role",
             email="bad@acme.test",
             role="superadmin",
+            password_hash="argon2id$test",
+            password_updated_at=datetime(2026, 11, 11, 15, 0, tzinfo=UTC),
         )
     )
     with pytest.raises(IntegrityError):
@@ -278,6 +280,8 @@ def test_db_enforces_case_insensitive_email_uniqueness(seeded_db: Session) -> No
             name="Avery Upper",
             email="AVERY@ACME.TEST",
             role="admin",
+            password_hash="argon2id$test",
+            password_updated_at=datetime(2026, 11, 11, 15, 0, tzinfo=UTC),
         )
     )
     with pytest.raises(IntegrityError):

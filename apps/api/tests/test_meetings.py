@@ -6,9 +6,24 @@ from fastapi.testclient import TestClient
 
 from app.clock import FrozenClock
 
+USER_EMAILS = {
+    "u1": "avery@acme.test",
+    "u2": "blake@acme.test",
+    "u3": "casey@acme.test",
+    "u4": "dana@acme.test",
+    "u5": "ellis@acme.test",
+    "u6": "finley@acme.test",
+    "u7": "gray@acme.test",
+    "u8": "harper@acme.test",
+    "u9": "indy@acme.test",
+}
+
 
 def _auth_headers(api_client: TestClient, user_id: str) -> dict[str, str]:
-    resp = api_client.post("/api/v1/auth/login", json={"user_id": user_id})
+    resp = api_client.post(
+        "/api/v1/auth/login",
+        json={"email": USER_EMAILS[user_id], "password": "CadenceDemo!2026"},
+    )
     assert resp.status_code == 200
     token = resp.json()["data"]["access_token"]
     return {"Authorization": f"Bearer {token}"}
