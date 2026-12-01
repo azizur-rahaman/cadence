@@ -7,7 +7,6 @@ import type {
   ActiveMeetingResponseDto,
   ApiErrorResponse,
   ApiResponse,
-  ChangePasswordResponseDto,
   HealthDto,
   IssueDto,
   IssueListDto,
@@ -168,18 +167,6 @@ export function revokeAuthSession(token: string, sessionId: string) {
   return apiFetch<LogoutResponseDto>(`/api/v1/auth/sessions/${encodeURIComponent(sessionId)}`, {
     method: "DELETE",
     token,
-  });
-}
-
-export function changeUserPassword(
-  token: string,
-  currentPassword: string,
-  newPassword: string,
-) {
-  return apiFetch<ChangePasswordResponseDto>("/api/v1/auth/change-password", {
-    method: "POST",
-    token,
-    body: { current_password: currentPassword, new_password: newPassword },
   });
 }
 

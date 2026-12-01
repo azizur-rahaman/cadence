@@ -176,15 +176,12 @@ def revoke_all_user_sessions(
     user_id: str,
     now: datetime,
     reason: str,
-    except_session_id: str | None = None,
 ) -> int:
     """Revoke all active sessions belonging to `user_id`."""
     stmt = update(AuthSession).where(
         AuthSession.user_id == user_id,
         AuthSession.revoked_at.is_(None),
     )
-    if except_session_id is not None:
-        stmt = stmt.where(AuthSession.id != except_session_id)
     res = db.execute(stmt.values(revoked_at=now, revoked_reason=reason))
     db.commit()
     return int(res.rowcount or 0)

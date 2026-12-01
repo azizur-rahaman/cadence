@@ -43,8 +43,6 @@ from app.dto import (
     ApiErrorResponse,
     ApiResponse,
     AuthSessionDto,
-    ChangePasswordRequestDto,
-    ChangePasswordResponseDto,
     LoginRequestDto,
     LoginResponseDto,
     LogoutResponseDto,
@@ -370,40 +368,6 @@ def delete_session(
     if session_id == current_session.id:
         _clear_auth_cookies(response)
     return ok(LogoutResponseDto(revoked=True, revoked_count=1), request=request, clock=clock)
-
-
-@router.post(
-    "/auth/change-password",
-    response_model=ApiResponse[ChangePasswordResponseDto],
-    responses={401: {"model": ApiErrorResponse}, 422: {"model": ApiErrorResponse}},
-)
-def change_password(
-    request: Request,
-    body: ChangePasswordRequestDto,
-    session_ctx: tuple[User, AuthSession] = Depends(get_current_session),
-    db: Session = Depends(get_db),
-    clock: Clock = Depends(get_clock),
-) -> ApiResponse[ChangePasswordResponseDto]:
-    """Update password for the current user and revoke all other active sessions."""
-    user, current_session = session_ctx
-    if not verify_password(body.current_password, user.password_hash):
-        raise AppError(401, "INVALID_CREDENTIALS", "Current password is incorrect.")
-    now = clock.now()
-    user.password_hash = hash_password(body.new_password)
-    user.password_updated_at = now
-    db.commit()
-    revoked_others = revoke_all_user_sessions(
-        db,
-        user_id=user.id,
-        now=now,
-        reason="password_changed",
-        except_session_id=current_session.id,
-    )
-    return ok(
-        ChangePasswordResponseDto(changed=True, revoked_other_sessions=revoked_others),
-        request=request,
-        clock=clock,
-    )
 
 
 @router.post(

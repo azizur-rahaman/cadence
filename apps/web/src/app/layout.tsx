@@ -1,14 +1,7 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { AppProviders } from "@/providers/AppProviders";
 import "./globals.css";
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "Cadence (Level 10) — Weekly Team Meeting Platform",
@@ -22,7 +15,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en">
       <body className="min-h-screen bg-surface-sunken font-sans text-text antialiased">
         <AppProviders>
           <AppHeader />

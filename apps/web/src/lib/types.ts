@@ -80,11 +80,6 @@ export interface LogoutResponseDto {
   revoked_count: number;
 }
 
-export interface ChangePasswordResponseDto {
-  changed: boolean;
-  revoked_other_sessions: number;
-}
-
 export interface WsTicketResponseDto {
   ticket: string;
   expires_in: number;
