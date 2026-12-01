@@ -40,7 +40,7 @@ export function Badge({
     return (
       <span
         className={cn(
-          "inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-medium leading-none tabular-nums",
+          "inline-flex min-w-[20px] shrink-0 items-center justify-center whitespace-nowrap rounded-full px-1.5 py-0.5 text-xs font-medium leading-none tabular-nums",
           variant === "danger"
             ? "bg-danger text-text-inverse"
             : variant === "info"
@@ -69,7 +69,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-xs px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.02em] leading-4",
+        "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xs px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.02em] leading-4",
         LOZENGE_CLASSES[variant],
         className,
       )}

@@ -203,7 +203,7 @@ function TeamPageContent() {
 
           {/* Mobile / Quick-Switch ADS Text Tabs (hidden on lg where left sidebar leads) */}
           <div className="mt-4 border-b border-border lg:hidden">
-            <div className="flex gap-5 overflow-x-auto">
+            <div className="flex items-center justify-between gap-2 overflow-x-auto sm:justify-start sm:gap-5">
               {SECTION_TABS.map((tab) => {
                 const Icon = tab.icon;
                 const active = tab.id === activeTab;
@@ -213,13 +213,13 @@ function TeamPageContent() {
                     type="button"
                     onClick={() => setActiveTab(tab.id)}
                     className={cn(
-                      "inline-flex h-10 shrink-0 items-center gap-1.5 border-b-2 text-sm font-medium transition-colors",
+                      "inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-1 text-[13px] font-medium transition-colors sm:px-0 sm:text-sm",
                       active
                         ? "border-brand text-brand"
                         : "border-transparent text-text-subtle hover:text-text",
                     )}
                   >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
+                    <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
                     {tab.label}
                   </button>
                 );

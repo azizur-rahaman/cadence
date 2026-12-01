@@ -305,7 +305,7 @@ export function IssuesSection({
           }}
           className="flex flex-wrap items-end gap-3 border-b border-border bg-surface-sunken px-4 py-3"
         >
-          <div className="min-w-[240px] flex-1">
+          <div className="w-full min-w-0 sm:min-w-[240px] sm:flex-1">
             <label
               className="block text-xs font-semibold text-text-subtle"
               htmlFor="new-issue-title"
@@ -322,7 +322,7 @@ export function IssuesSection({
               className="ads-input mt-1 w-full"
             />
           </div>
-          <div className="w-36">
+          <div className="w-full sm:w-36">
             <label
               className="block text-xs font-semibold text-text-subtle"
               htmlFor="new-issue-priority"
@@ -343,7 +343,7 @@ export function IssuesSection({
               <option value="1">P1 (Lowest)</option>
             </select>
           </div>
-          <Button type="submit" size="sm" disabled={createIssueMutation.isPending}>
+          <Button type="submit" size="sm" className="w-full sm:w-auto" disabled={createIssueMutation.isPending}>
             {createIssueMutation.isPending ? "Adding..." : "Save Issue"}
           </Button>
         </form>
@@ -361,7 +361,7 @@ export function IssuesSection({
               key={issue.id}
               className="px-4 py-3 transition-colors duration-150 hover:bg-surface-hovered"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <div className="flex min-w-0 flex-1 items-start gap-2.5">
                   <AlertCircle
                     className="mt-0.5 h-4 w-4 shrink-0 text-warning"
@@ -388,7 +388,7 @@ export function IssuesSection({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2 pl-[26px] sm:pl-0">
                   {/* Priority Selector */}
                   {readOnly ? (
                     <Badge variant={issue.priority ? "warning" : "neutral"}>
@@ -455,7 +455,7 @@ export function IssuesSection({
                   }}
                   className="mt-3 flex flex-wrap items-end gap-3 rounded-sm border border-border bg-surface-sunken p-3"
                 >
-                  <div className="min-w-[200px] flex-1">
+                  <div className="w-full min-w-0 sm:min-w-[200px] sm:flex-1">
                     <label className="block text-xs font-semibold text-text-subtle">
                       To-Do action item
                     </label>
@@ -468,7 +468,7 @@ export function IssuesSection({
                       className="ads-input mt-1 w-full"
                     />
                   </div>
-                  <div className="w-44">
+                  <div className="w-full sm:w-44">
                     <label className="block text-xs font-semibold text-text-subtle">Owner</label>
                     <select
                       value={todoOwnerId}
@@ -482,7 +482,7 @@ export function IssuesSection({
                       ))}
                     </select>
                   </div>
-                  <div className="w-36">
+                  <div className="w-full sm:w-36">
                     <label className="block text-xs font-semibold text-text-subtle">
                       Due (default +7d)
                     </label>
@@ -493,7 +493,7 @@ export function IssuesSection({
                       className="ads-input mt-1 w-full"
                     />
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button type="submit" size="sm" disabled={createTodoMutation.isPending}>
                       {createTodoMutation.isPending ? "Saving..." : "Create To-Do"}
                     </Button>
@@ -519,7 +519,7 @@ export function IssuesSection({
                   }}
                   className="mt-3 flex flex-wrap items-end gap-3 rounded-sm border border-success-lozenge border-l-4 border-l-success bg-success-bg p-3"
                 >
-                  <div className="min-w-[240px] flex-1">
+                  <div className="w-full min-w-0 sm:min-w-[240px] sm:flex-1">
                     <label className="block text-xs font-semibold text-success-text">
                       Resolution note (required)
                     </label>
@@ -577,7 +577,7 @@ export function IssuesSection({
                   key={issue.id}
                   className="rounded-sm border border-border bg-surface px-3 py-2 text-xs"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-text-subtlest">
                         {issue.id.toUpperCase()}

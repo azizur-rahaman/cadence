@@ -283,16 +283,16 @@ export function ScorecardSection({
         ref={scrollContainerRef}
         className="relative w-full max-w-full overflow-x-auto overscroll-x-contain"
       >
-        <table className="w-full border-collapse text-left text-xs">
+        <table className="w-full border-separate border-spacing-0 text-left text-xs">
           <thead>
-            <tr className="border-b border-border bg-surface-sunken text-text-subtle">
-              <th className="sticky left-0 z-10 min-w-[180px] border-r border-border bg-surface-sunken px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.03em]">
+            <tr className="bg-surface-sunken text-text-subtle">
+              <th className="sticky left-0 z-30 w-[132px] min-w-[132px] max-w-[132px] border-b border-r border-border bg-surface-sunken px-2.5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.03em] shadow-[2px_0_6px_-2px_rgba(9,30,66,0.12)] sm:w-[190px] sm:min-w-[190px] sm:max-w-[220px] sm:px-3">
                 Measurable
               </th>
-              <th className="min-w-[120px] border-r border-border px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.03em]">
+              <th className="min-w-[116px] border-b border-r border-border px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.03em] sm:min-w-[120px]">
                 Owner
               </th>
-              <th className="min-w-[76px] border-r border-border px-2.5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.03em]">
+              <th className="min-w-[74px] border-b border-r border-border px-2.5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.03em]">
                 Goal
               </th>
               {scorecard.weeks.map((week) => {
@@ -302,7 +302,7 @@ export function ScorecardSection({
                   <th
                     key={week}
                     className={cn(
-                      "min-w-[84px] border-r border-border px-1.5 py-2 text-center text-[11px] font-semibold tabular-nums last:border-r-0",
+                      "min-w-[82px] border-b border-r border-border px-1.5 py-2 text-center text-[11px] font-semibold tabular-nums last:border-r-0 sm:min-w-[88px]",
                       isHighlighted && "bg-brand-subtle text-brand",
                     )}
                   >
@@ -321,44 +321,64 @@ export function ScorecardSection({
               })}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
-            {scorecard.measurables.map((row) => (
-              <tr key={row.id} className="group transition-colors hover:bg-surface-hovered">
-                <td className="sticky left-0 z-10 border-r border-border bg-surface px-3 py-2 group-hover:bg-surface-hovered">
-                  <div className="text-sm font-medium leading-5 text-text">{row.name}</div>
-                  <div className="text-[11px] text-text-subtlest">
-                    {row.unit} · Goal {row.goal.label}
-                  </div>
-                </td>
-                <td className="border-r border-border px-3 py-2 text-text-subtle">
-                  <div className="flex items-center gap-1.5">
-                    <Avatar name={row.owner_name} seed={row.owner_id} size="xs" />
-                    <span className="truncate">{row.owner_name}</span>
-                  </div>
-                </td>
-                <td className="border-r border-border px-2.5 py-2 font-semibold tabular-nums text-text">
-                  {row.goal.label}
-                </td>
-                {row.cells.map((cell) => {
-                  const meta = statusMeta(cell.status);
-                  const Icon = meta.Icon;
-                  const isEditing =
-                    editingCell?.measurableId === row.id &&
-                    editingCell?.weekStart === cell.week_start;
-                  const isHighlighted = cell.week_start === effectiveHighlight;
-                  const isMakingIssue =
-                    makeIssueMutation.isPending &&
-                    makeIssueMutation.variables?.measurableId === row.id &&
-                    makeIssueMutation.variables?.weekStart === cell.week_start;
+          <tbody>
+            {scorecard.measurables.map((row, rowIdx) => {
+              const isLastRow = rowIdx === scorecard.measurables.length - 1;
+              return (
+                <tr key={row.id} className="group transition-colors hover:bg-surface-hovered">
+                  <td
+                    className={cn(
+                      "sticky left-0 z-20 w-[132px] min-w-[132px] max-w-[132px] border-r border-border bg-surface px-2.5 py-2 shadow-[2px_0_6px_-2px_rgba(9,30,66,0.12)] group-hover:bg-surface-hovered sm:w-[190px] sm:min-w-[190px] sm:max-w-[220px] sm:px-3",
+                      !isLastRow && "border-b",
+                    )}
+                  >
+                    <div className="text-xs font-medium leading-4 text-text sm:text-sm sm:leading-5">
+                      {row.name}
+                    </div>
+                    <div className="text-[10px] text-text-subtlest sm:text-[11px]">
+                      {row.unit} · Goal {row.goal.label}
+                    </div>
+                  </td>
+                  <td
+                    className={cn(
+                      "border-r border-border px-3 py-2 text-text-subtle",
+                      !isLastRow && "border-b",
+                    )}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <Avatar name={row.owner_name} seed={row.owner_id} size="xs" />
+                      <span className="truncate">{row.owner_name}</span>
+                    </div>
+                  </td>
+                  <td
+                    className={cn(
+                      "border-r border-border px-2.5 py-2 font-semibold tabular-nums text-text",
+                      !isLastRow && "border-b",
+                    )}
+                  >
+                    {row.goal.label}
+                  </td>
+                  {row.cells.map((cell) => {
+                    const meta = statusMeta(cell.status);
+                    const Icon = meta.Icon;
+                    const isEditing =
+                      editingCell?.measurableId === row.id &&
+                      editingCell?.weekStart === cell.week_start;
+                    const isHighlighted = cell.week_start === effectiveHighlight;
+                    const isMakingIssue =
+                      makeIssueMutation.isPending &&
+                      makeIssueMutation.variables?.measurableId === row.id &&
+                      makeIssueMutation.variables?.weekStart === cell.week_start;
 
-                  return (
-                    <td
-                      key={cell.week_start}
-                      className={cn(
-                        "border-r border-border p-1 text-center align-middle last:border-r-0",
-                        isHighlighted && "bg-brand-subtle/40",
-                      )}
-                    >
+                    return (
+                      <td
+                        key={cell.week_start}
+                        className={cn(
+                          "border-r border-border p-1 text-center align-middle last:border-r-0",
+                          !isLastRow && "border-b",
+                          isHighlighted && "bg-brand-subtle",
+                        )}
+                      >
                       <div
                         className={cn(
                           "relative flex min-h-[44px] flex-col items-center justify-center rounded-xs border px-1 py-1 transition-colors duration-150",
@@ -442,7 +462,8 @@ export function ScorecardSection({
                   );
                 })}
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>

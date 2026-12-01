@@ -84,19 +84,19 @@ export function AppHeader() {
   return (
     <>
       <header className="sticky top-0 z-30 h-header border-b border-border bg-surface">
-        <div className="flex h-full items-center justify-between gap-3 px-4">
+        <div className="flex h-full items-center justify-between gap-2 px-2.5 sm:gap-3 sm:px-4">
           {/* Left: Product Mark, Team Switcher, and Primary Meeting CTA */}
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Link
               href="/"
-              className="flex shrink-0 items-center rounded-sm px-1.5 py-1 transition-colors hover:bg-surface-hovered"
+              className="flex shrink-0 items-center rounded-sm px-1 py-1 transition-colors hover:bg-surface-hovered sm:px-1.5"
             >
               <CadenceLogo hideTextOnMobile />
             </Link>
 
-            <div className="h-5 w-px bg-border" aria-hidden="true" />
+            <div className="h-5 w-px shrink-0 bg-border" aria-hidden="true" />
 
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <label htmlFor="team-switcher" className="sr-only">
                 Select Team
               </label>
@@ -106,7 +106,7 @@ export function AppHeader() {
                 disabled={isLoadingSession || teams.length === 0}
                 value={teams.some((t) => t.id === activeTeamId) ? (activeTeamId ?? "") : ""}
                 onChange={(e) => setActiveTeamId(e.target.value)}
-                className="ads-select max-w-[170px] font-medium"
+                className="ads-select max-w-[132px] truncate text-[13px] font-medium sm:max-w-[170px] sm:text-sm"
               >
                 {!teams.some((t) => t.id === activeTeamId) && activeTeamId ? (
                   <option value="" disabled>
@@ -125,7 +125,8 @@ export function AppHeader() {
               pathname === `/meetings/${activeMeeting.id}` ? (
                 <Badge variant="success" className="px-2 py-1">
                   <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
-                  In Live Meeting
+                  <span className="sm:hidden">Live</span>
+                  <span className="hidden sm:inline">In Live Meeting</span>
                 </Badge>
               ) : (
                 <Link
@@ -133,17 +134,19 @@ export function AppHeader() {
                   className={buttonClassName({
                     variant: "primary",
                     size: "sm",
-                    className: "bg-success text-text-inverse hover:bg-success-hover",
+                    className: "bg-success px-2.5 text-text-inverse hover:bg-success-hover sm:px-3",
                   })}
                 >
-                  <span className="h-2 w-2 rounded-full bg-text-inverse" aria-hidden="true" />
-                  Join Live Meeting
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-text-inverse" aria-hidden="true" />
+                  <span className="sm:hidden">Join Live</span>
+                  <span className="hidden sm:inline">Join Live Meeting</span>
                 </Link>
               )
             ) : (
               <Button
                 variant="primary"
                 size="sm"
+                className="px-2.5 sm:px-3"
                 disabled={
                   isLoadingSession ||
                   isObserver ||
@@ -157,8 +160,15 @@ export function AppHeader() {
                 }
                 onClick={() => startMeetingMutation.mutate()}
               >
-                <Video className="h-3.5 w-3.5" aria-hidden="true" />
-                {startMeetingMutation.isPending ? "Starting..." : "Start Level 10"}
+                <Video className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {startMeetingMutation.isPending ? (
+                  "Starting..."
+                ) : (
+                  <>
+                    <span className="sm:hidden">Start L10</span>
+                    <span className="hidden sm:inline">Start Level 10</span>
+                  </>
+                )}
               </Button>
             )}
           </div>
