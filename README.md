@@ -3,7 +3,7 @@
 **Measure. Commit. Resolve.**  
 Cadence is an EOS / Level 10 workspace where leadership teams track weekly **Measurables** (13-week Scorecard), quarterly **Rocks & Milestones**, weekly **To-Dos**, and prioritized **Issues**, and run timed, real-time synchronized **Level 10 Meetings** across browsers.
 
-> **[Full Annotated Walkthrough & Engineering Deep-Dive → `docs/WALKTHROUGH.md`](./docs/WALKTHROUGH.md)**
+> **[Walkthrough Video (Author Narration)](https://youtu.be/Xn5zg1R5U10)** · [AI-Narrated Version](https://youtu.be/160t-aMIayI) · **[Annotated Walkthrough & Engineering Deep-Dive → `docs/WALKTHROUGH.md`](./docs/WALKTHROUGH.md)**
 
 ### Visual Tour (`screenshots/`)
 
