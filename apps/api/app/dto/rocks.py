@@ -27,6 +27,7 @@ class RockDto(BaseModel):
     quarter: str
     status: RockStatusDto
     progress_percent: int
+    unsolved_issue_id: str | None = None
     milestones: list[MilestoneDto]
 
 

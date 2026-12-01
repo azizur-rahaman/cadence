@@ -77,6 +77,7 @@ export function ScorecardSection({
     measurableId: string;
     weekStart: string;
     draft: string;
+    expectedVersion: number;
   } | null>(null);
   const [feedback, setFeedback] = useState<{
     tone: "success" | "info" | "error";
@@ -90,8 +91,22 @@ export function ScorecardSection({
   });
 
   const upsertMutation = useMutation({
-    mutationFn: async (vars: { measurableId: string; weekStart: string; value: number }) =>
-      (await upsertScore(token!, teamId, vars.measurableId, vars.weekStart, vars.value)).data,
+    mutationFn: async (vars: {
+      measurableId: string;
+      weekStart: string;
+      value: number;
+      expectedVersion: number;
+    }) =>
+      (
+        await upsertScore(
+          token!,
+          teamId,
+          vars.measurableId,
+          vars.weekStart,
+          vars.value,
+          vars.expectedVersion,
+        )
+      ).data,
     onSuccess: (updated) => {
       setEditingCell(null);
       setFeedback({
@@ -102,6 +117,15 @@ export function ScorecardSection({
       onMutated?.();
     },
     onError: (err) => {
+      if (err instanceof ApiClientError && err.code === "STALE_VERSION") {
+        setEditingCell(null);
+        void queryClient.invalidateQueries({ queryKey: ["scorecard", teamId] });
+        setFeedback({
+          tone: "error",
+          text: "Updated by another teammate — refreshed to the latest score version.",
+        });
+        return;
+      }
       setFeedback({
         tone: "error",
         text: err instanceof ApiClientError ? err.message : "Failed to save score.",
@@ -139,6 +163,7 @@ export function ScorecardSection({
       measurableId,
       weekStart: cell.week_start,
       draft: cell.value !== null ? String(cell.value) : "",
+      expectedVersion: cell.version ?? 0,
     });
   }
 
@@ -158,6 +183,7 @@ export function ScorecardSection({
       measurableId: editingCell.measurableId,
       weekStart: editingCell.weekStart,
       value: num,
+      expectedVersion: editingCell.expectedVersion,
     });
   }
 

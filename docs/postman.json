@@ -561,7 +561,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"value\": 12\n}"
+              "raw": "{\n  \"value\": 12,\n  \"expected_version\": null\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/teams/:team_id/measurables/:measurable_id/scores/:week_start",
@@ -719,7 +719,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"priority\": 5\n}"
+              "raw": "{\n  \"priority\": 5,\n  \"expected_version\": null\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/issues/:issue_id",
@@ -886,6 +886,44 @@
             "description": "Marks a To-Do done (`done: true`, setting `done_at` to `clock.now()`) or reopens it (`done: false`, clearing `done_at`)."
           },
           "response": []
+        },
+        {
+          "name": "Make It an Issue from Overdue To-Do",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"todo_id\": \"t12\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/teams/:team_id/issues/from-todo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams",
+                ":team_id",
+                "issues",
+                "from-todo"
+              ],
+              "variable": [
+                {
+                  "key": "team_id",
+                  "value": "{{teamId}}"
+                }
+              ]
+            },
+            "description": "Atomically creates (`201`) or returns existing unsolved (`200`) Issue for an overdue To-Do (`422` if done or not overdue)."
+          },
+          "response": []
         }
       ]
     },
@@ -918,6 +956,44 @@
               ]
             },
             "description": "Returns the team's quarterly Rocks (`quarter` derived from `APP_NOW` in `America/Chicago`) with milestone `is_past_due`, HALF_UP `progress_percent`, and computed `status` (`on_track`, `off_track`, `complete`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Make It an Issue from Off-Track Rock",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rock_id\": \"r2\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/teams/:team_id/issues/from-rock",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams",
+                ":team_id",
+                "issues",
+                "from-rock"
+              ],
+              "variable": [
+                {
+                  "key": "team_id",
+                  "value": "{{teamId}}"
+                }
+              ]
+            },
+            "description": "Atomically creates (`201`) or returns existing unsolved (`200`) Issue for an off-track Rock (`422` if on_track or complete)."
           },
           "response": []
         }
@@ -1173,6 +1249,55 @@
               ]
             },
             "description": "Returns the immutable `MeetingSummarySnapshotDto` once the meeting has ended (`409` if still active). Defaults to seeded ended meeting `mt2` before `Start Meeting` is run."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Audit Trail",
+      "description": "Append-only audit trail recording who changed what and when across Scorecard, Issues, To-Dos, and Meetings.",
+      "item": [
+        {
+          "name": "List Team Audit Logs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/teams/:team_id/audit-logs?limit=50&offset=0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams",
+                ":team_id",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "entity_type",
+                  "value": "issue",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "team_id",
+                  "value": "{{teamId}}"
+                }
+              ]
+            },
+            "description": "Lists newest-first audit log entries for `team_id` with optional `entity_type` (`score`, `issue`, `todo`, `meeting`) and `limit`/`offset` pagination."
           },
           "response": []
         }

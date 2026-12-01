@@ -14,10 +14,16 @@ const TAB_ID =
     ? crypto.randomUUID()
     : Math.random().toString(36).slice(2);
 
-export type AuthBroadcastMessage = {
-  type: "LOGIN" | "LOGOUT";
-  senderTabId: string;
-};
+export type AuthBroadcastMessage =
+  | {
+      type: "SESSION_SYNC";
+      payload: LoginResponseDto;
+      senderTabId: string;
+    }
+  | {
+      type: "LOGOUT";
+      senderTabId: string;
+    };
 
 export function getTabId(): string {
   return TAB_ID;
@@ -51,12 +57,16 @@ export function notifySessionExpired(reason = "expired"): void {
   expiredListeners.forEach((fn) => fn(reason));
 }
 
-export function broadcastAuthEvent(type: AuthBroadcastMessage["type"]): void {
+export function broadcastAuthEvent(
+  event:
+    | { type: "LOGOUT" }
+    | { type: "SESSION_SYNC"; payload: LoginResponseDto },
+): void {
   if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") {
     return;
   }
   const channel = new BroadcastChannel("cadence_auth");
-  channel.postMessage({ type, senderTabId: TAB_ID } satisfies AuthBroadcastMessage);
+  channel.postMessage({ ...event, senderTabId: TAB_ID } satisfies AuthBroadcastMessage);
   channel.close();
 }
 
@@ -102,6 +112,7 @@ export async function refreshAccessTokenSingleFlight(): Promise<LoginResponseDto
         return null;
       }
       setAccessToken(parsed.data.access_token);
+      broadcastAuthEvent({ type: "SESSION_SYNC", payload: parsed.data });
       return parsed.data;
     } catch {
       setAccessToken(null);

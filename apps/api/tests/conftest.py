@@ -45,7 +45,7 @@ def seeded_db() -> Generator[Session, None, None]:
     with SessionLocal() as db:
         db.execute(
             text(
-                "TRUNCATE TABLE ws_tickets, auth_sessions, meeting_summaries, "
+                "TRUNCATE TABLE audit_logs, ws_tickets, auth_sessions, meeting_summaries, "
                 "meeting_ratings, meeting_attendees, todos, issues, meetings, "
                 "milestones, rocks, scores, measurables, memberships, users, "
                 "teams, companies RESTART IDENTITY CASCADE"

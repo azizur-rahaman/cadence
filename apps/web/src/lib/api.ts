@@ -7,12 +7,14 @@ import type {
   ActiveMeetingResponseDto,
   ApiErrorResponse,
   ApiResponse,
+  AuditEntityType,
+  AuditLogListDto,
   HealthDto,
   IssueDto,
   IssueListDto,
   LoginResponseDto,
   LogoutResponseDto,
-  MakeIssueFromMeasurableResponseDto,
+  MakeIssueResponseDto,
   MeetingStateDto,
   MeetingSummarySnapshotDto,
   ResponseMeta,
@@ -83,7 +85,7 @@ export async function apiFetch<T>(
     headers["Content-Type"] = "application/json";
   }
 
-  const effectiveToken = options._retried ? getAccessToken() : options.token;
+  const effectiveToken = options.token ? (getAccessToken() ?? options.token) : null;
   if (effectiveToken) {
     headers["Authorization"] = `Bearer ${effectiveToken}`;
   }
@@ -207,13 +209,17 @@ export function upsertScore(
   measurableId: string,
   weekStart: string,
   value: number,
+  expectedVersion?: number | null,
 ) {
   return apiFetch<UpsertScoreResponseDto>(
     `/api/v1/teams/${encodeURIComponent(teamId)}/measurables/${encodeURIComponent(measurableId)}/scores/${encodeURIComponent(weekStart)}`,
     {
       method: "PUT",
       token,
-      body: { value },
+      body:
+        expectedVersion !== undefined && expectedVersion !== null
+          ? { value, expected_version: expectedVersion }
+          : { value },
     },
   );
 }
@@ -224,12 +230,34 @@ export function makeIssueFromMeasurable(
   measurableId: string,
   weekStart: string,
 ) {
-  return apiFetch<MakeIssueFromMeasurableResponseDto>(
+  return apiFetch<MakeIssueResponseDto>(
     `/api/v1/teams/${encodeURIComponent(teamId)}/issues/from-measurable`,
     {
       method: "POST",
       token,
       body: { measurable_id: measurableId, week_start: weekStart },
+    },
+  );
+}
+
+export function makeIssueFromRock(token: string, teamId: string, rockId: string) {
+  return apiFetch<MakeIssueResponseDto>(
+    `/api/v1/teams/${encodeURIComponent(teamId)}/issues/from-rock`,
+    {
+      method: "POST",
+      token,
+      body: { rock_id: rockId },
+    },
+  );
+}
+
+export function makeIssueFromTodo(token: string, teamId: string, todoId: string) {
+  return apiFetch<MakeIssueResponseDto>(
+    `/api/v1/teams/${encodeURIComponent(teamId)}/issues/from-todo`,
+    {
+      method: "POST",
+      token,
+      body: { todo_id: todoId },
     },
   );
 }
@@ -250,11 +278,17 @@ export function createIssue(
   });
 }
 
-export function updateIssuePriority(token: string, issueId: string, priority: number | null) {
+export function updateIssuePriority(
+  token: string,
+  issueId: string,
+  priority: number | null,
+  expectedVersion?: number,
+) {
   return apiFetch<IssueDto>(`/api/v1/issues/${encodeURIComponent(issueId)}`, {
     method: "PATCH",
     token,
-    body: { priority },
+    body:
+      expectedVersion !== undefined ? { priority, expected_version: expectedVersion } : { priority },
   });
 }
 
@@ -292,6 +326,22 @@ export function toggleTodoDone(token: string, todoId: string, done: boolean) {
 
 export function fetchRocks(token: string, teamId: string) {
   return apiFetch<RockListDto>(`/api/v1/teams/${encodeURIComponent(teamId)}/rocks`, { token });
+}
+
+export function fetchAuditLogs(
+  token: string,
+  teamId: string,
+  params?: { entityType?: AuditEntityType | null; limit?: number; offset?: number },
+) {
+  const qs = new URLSearchParams();
+  if (params?.entityType) qs.set("entity_type", params.entityType);
+  if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiFetch<AuditLogListDto>(
+    `/api/v1/teams/${encodeURIComponent(teamId)}/audit-logs${suffix}`,
+    { token },
+  );
 }
 
 export function fetchActiveMeeting(token: string, teamId: string) {

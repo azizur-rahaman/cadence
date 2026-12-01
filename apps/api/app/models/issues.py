@@ -39,12 +39,33 @@ class Issue(Base):
             "(source_measurable_id IS NULL) = (source_week_start IS NULL)",
             name="issues_source_pair_consistent",
         ),
+        CheckConstraint(
+            "("
+            "  (source_measurable_id IS NOT NULL)::int"
+            "  + (source_rock_id IS NOT NULL)::int"
+            "  + (source_todo_id IS NOT NULL)::int"
+            ") <= 1",
+            name="issues_single_source_kind",
+        ),
+        CheckConstraint("version >= 1", name="issues_version_positive"),
         Index(
             "uq_issues_unsolved_source",
             "source_measurable_id",
             "source_week_start",
             unique=True,
             postgresql_where=text("solved_at IS NULL AND source_measurable_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_issues_unsolved_source_rock",
+            "source_rock_id",
+            unique=True,
+            postgresql_where=text("solved_at IS NULL AND source_rock_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_issues_unsolved_source_todo",
+            "source_todo_id",
+            unique=True,
+            postgresql_where=text("solved_at IS NULL AND source_todo_id IS NOT NULL"),
         ),
         Index(
             "ix_issues_team_unsolved_order",
@@ -64,6 +85,16 @@ class Issue(Base):
             "source_measurable_id",
             postgresql_where=text("source_measurable_id IS NOT NULL"),
         ),
+        Index(
+            "ix_issues_source_rock_id",
+            "source_rock_id",
+            postgresql_where=text("source_rock_id IS NOT NULL"),
+        ),
+        Index(
+            "ix_issues_source_todo_id",
+            "source_todo_id",
+            postgresql_where=text("source_todo_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -75,6 +106,7 @@ class Issue(Base):
         Text, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
     )
     priority: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     solved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     resolution_note: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -82,6 +114,12 @@ class Issue(Base):
         Text, ForeignKey("measurables.id", ondelete="SET NULL"), nullable=True
     )
     source_week_start: Mapped[date | None] = mapped_column(Date, nullable=True)
+    source_rock_id: Mapped[str | None] = mapped_column(
+        Text, ForeignKey("rocks.id", ondelete="SET NULL"), nullable=True
+    )
+    source_todo_id: Mapped[str | None] = mapped_column(
+        Text, ForeignKey("todos.id", ondelete="SET NULL"), nullable=True
+    )
 
 
 class Todo(Base):

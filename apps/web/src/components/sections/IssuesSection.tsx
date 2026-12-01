@@ -28,6 +28,34 @@ import type { IssueDto } from "@/lib/types";
 import { cn, formatCompanyDateTime } from "@/lib/utils";
 import { useSession } from "@/providers/AppProviders";
 
+function IssueSourceBadge({ issue }: { issue: IssueDto }) {
+  if (issue.source) {
+    return (
+      <Badge variant="info" appearance="subtle">
+        <Link2 className="h-3 w-3" aria-hidden="true" />
+        {issue.source.measurable_name ?? issue.source.measurable_id} · {issue.source.week_start}
+      </Badge>
+    );
+  }
+  if (issue.source_rock) {
+    return (
+      <Badge variant="info" appearance="subtle">
+        <Link2 className="h-3 w-3" aria-hidden="true" />
+        Rock: {issue.source_rock.rock_title ?? issue.source_rock.rock_id}
+      </Badge>
+    );
+  }
+  if (issue.source_todo) {
+    return (
+      <Badge variant="info" appearance="subtle">
+        <Link2 className="h-3 w-3" aria-hidden="true" />
+        To-Do: {issue.source_todo.todo_title ?? issue.source_todo.todo_id}
+      </Badge>
+    );
+  }
+  return null;
+}
+
 export interface IssuesSectionProps {
   teamId: string;
   meetingId?: string;
@@ -99,13 +127,25 @@ export function IssuesSection({
   });
 
   const priorityMutation = useMutation({
-    mutationFn: async (vars: { issueId: string; priority: number | null }) =>
-      (await updateIssuePriority(token!, vars.issueId, vars.priority)).data,
+    mutationFn: async (vars: {
+      issueId: string;
+      priority: number | null;
+      expectedVersion: number;
+    }) =>
+      (await updateIssuePriority(token!, vars.issueId, vars.priority, vars.expectedVersion)).data,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["issues", teamId] });
       onMutated?.();
     },
     onError: (err) => {
+      if (err instanceof ApiClientError && err.code === "STALE_VERSION") {
+        void queryClient.invalidateQueries({ queryKey: ["issues", teamId] });
+        setFeedback({
+          tone: "error",
+          text: "Issue priority was changed by another teammate — refreshed to latest version.",
+        });
+        return;
+      }
       setFeedback({
         tone: "error",
         text: err instanceof ApiClientError ? err.message : "Failed to update priority.",
@@ -335,13 +375,7 @@ export function IssuesSection({
                       <span className="text-sm font-medium leading-5 text-text">
                         {issue.title}
                       </span>
-                      {issue.source ? (
-                        <Badge variant="info" appearance="subtle">
-                          <Link2 className="h-3 w-3" aria-hidden="true" />
-                          {issue.source.measurable_name ?? issue.source.measurable_id} ·{" "}
-                          {issue.source.week_start}
-                        </Badge>
-                      ) : null}
+                      <IssueSourceBadge issue={issue} />
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-text-subtlest">
                       <Avatar name={issue.owner_name} seed={issue.owner_id} size="xs" />
@@ -369,6 +403,7 @@ export function IssuesSection({
                         priorityMutation.mutate({
                           issueId: issue.id,
                           priority: e.target.value ? Number(e.target.value) : null,
+                          expectedVersion: issue.version,
                         })
                       }
                       className="ads-select h-8 text-xs font-medium"
@@ -550,13 +585,7 @@ export function IssuesSection({
                       <span className="font-medium text-text line-through opacity-75">
                         {issue.title}
                       </span>
-                      {issue.source ? (
-                        <Badge variant="info" appearance="subtle">
-                          <Link2 className="h-3 w-3" aria-hidden="true" />
-                          {issue.source.measurable_name ?? issue.source.measurable_id} ·{" "}
-                          {issue.source.week_start}
-                        </Badge>
-                      ) : null}
+                      <IssueSourceBadge issue={issue} />
                     </div>
                     <div className="flex items-center gap-2">
                       {issue.solved_at ? (

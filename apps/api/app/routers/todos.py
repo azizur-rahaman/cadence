@@ -2,21 +2,25 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.audit import record_audit_log
 from app.auth.deps import (
     TeamAccessContext,
     assert_team_write,
     get_current_user,
     require_team_read,
+    require_team_write,
 )
 from app.clock import Clock, get_clock
 from app.db import get_db
 from app.dto import (
     ApiErrorResponse,
     ApiResponse,
+    MakeIssueFromTodoRequestDto,
+    MakeIssueResponseDto,
     TodoDto,
     TodoListDto,
     TodoWeekCompletionDto,
@@ -24,10 +28,13 @@ from app.dto import (
     ok,
 )
 from app.errors import AppError
+from app.issue_helpers import atomic_escalate_issue, build_issue_dto
 from app.models import Company, Issue, Todo, User
+from app.realtime.hub import notify_team_workspace_change
 from app.rules import (
     TodoRecord,
     compute_todo_completion_for_week,
+    format_issue_title_from_todo,
     get_company_tz,
     is_todo_overdue,
     last_13_weeks,
@@ -44,6 +51,7 @@ def _todo_to_dto(
     *,
     overdue: bool,
     source_issue_title: str | None = None,
+    unsolved_issue_id: str | None = None,
 ) -> TodoDto:
     return TodoDto(
         id=todo.id,
@@ -56,6 +64,7 @@ def _todo_to_dto(
         is_overdue=overdue,
         source_issue_id=todo.source_issue_id,
         source_issue_title=source_issue_title,
+        unsolved_issue_id=unsolved_issue_id,
         created_at=todo.created_at,
         meeting_id=todo.meeting_id,
     )
@@ -100,6 +109,19 @@ def list_team_todos(
         if source_issue_ids
         else {}
     )
+    todo_ids = [t.id for t in rows]
+    unsolved_issue_by_todo: dict[str, str] = {}
+    if todo_ids:
+        linked = db.execute(
+            select(Issue.id, Issue.source_todo_id).where(
+                Issue.team_id == ctx.team.id,
+                Issue.solved_at.is_(None),
+                Issue.source_todo_id.in_(todo_ids),
+            )
+        ).all()
+        for iss_id, src_tid in linked:
+            if src_tid is not None:
+                unsolved_issue_by_todo[src_tid] = iss_id
 
     records = [TodoRecord(id=t.id, due_date=t.due_date, done_at=t.done_at) for t in rows]
 
@@ -147,6 +169,7 @@ def list_team_todos(
                     if t.source_issue_id is not None
                     else None
                 ),
+                unsolved_issue_id=unsolved_issue_by_todo.get(t.id),
             )
         )
 
@@ -178,6 +201,7 @@ def toggle_todo_done(
     todo_id: str,
     body: ToggleTodoDoneRequestDto,
     request: Request,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     clock: Clock = Depends(get_clock),
@@ -188,12 +212,29 @@ def toggle_todo_done(
         raise AppError(status.HTTP_404_NOT_FOUND, "NOT_FOUND", "To-Do not found.")
 
     team = assert_team_write(user, todo.team_id, db)
+    prev_done_at = todo.done_at.isoformat() if todo.done_at is not None else None
 
     if body.done:
         if todo.done_at is None:
             todo.done_at = clock.now()
     else:
         todo.done_at = None
+
+    next_done_at = todo.done_at.isoformat() if todo.done_at is not None else None
+    if prev_done_at != next_done_at:
+        record_audit_log(
+            db,
+            company_id=team.company_id,
+            team_id=team.id,
+            actor_id=user.id,
+            action="todo.completed" if body.done else "todo.reopened",
+            entity_type="todo",
+            entity_id=todo.id,
+            before_state={"done_at": prev_done_at},
+            after_state={"done_at": next_done_at, "title": todo.title},
+            request=request,
+            clock=clock,
+        )
 
     db.commit()
     db.refresh(todo)
@@ -210,8 +251,85 @@ def toggle_todo_done(
     owner_name = owner.name if owner is not None else todo.owner_id
     source_issue = db.get(Issue, todo.source_issue_id) if todo.source_issue_id is not None else None
     source_issue_title = source_issue.title if source_issue is not None else None
+    unsolved_issue_id = db.execute(
+        select(Issue.id).where(Issue.source_todo_id == todo.id, Issue.solved_at.is_(None))
+    ).scalar_one_or_none()
+    notify_team_workspace_change(background_tasks, team.id, "todos", db)
     return ok(
-        _todo_to_dto(todo, owner_name, overdue=overdue, source_issue_title=source_issue_title),
+        _todo_to_dto(
+            todo,
+            owner_name,
+            overdue=overdue,
+            source_issue_title=source_issue_title,
+            unsolved_issue_id=unsolved_issue_id,
+        ),
         request=request,
         clock=clock,
     )
+
+
+@router.post(
+    "/teams/{team_id}/issues/from-todo",
+    response_model=ApiResponse[MakeIssueResponseDto],
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        200: {"model": ApiResponse[MakeIssueResponseDto]},
+        401: {"model": ApiErrorResponse},
+        403: {"model": ApiErrorResponse},
+        404: {"model": ApiErrorResponse},
+        422: {"model": ApiErrorResponse},
+    },
+)
+def make_issue_from_todo(
+    body: MakeIssueFromTodoRequestDto,
+    request: Request,
+    response: Response,
+    background_tasks: BackgroundTasks,
+    ctx: TeamAccessContext = Depends(require_team_write),
+    db: Session = Depends(get_db),
+    clock: Clock = Depends(get_clock),
+) -> ApiResponse[MakeIssueResponseDto]:
+    """Atomically create (201) or return existing unsolved (200) Issue for an overdue To-Do."""
+    todo = db.execute(
+        select(Todo).where(Todo.id == body.todo_id, Todo.team_id == ctx.team.id)
+    ).scalar_one_or_none()
+    if todo is None:
+        raise AppError(status.HTTP_404_NOT_FOUND, "NOT_FOUND", "To-Do not found.")
+
+    company = db.get(Company, ctx.team.company_id)
+    tz = get_company_tz(company.timezone if company is not None else None)
+    today = today_in_tz(clock.now(), tz)
+    overdue = is_todo_overdue(
+        TodoRecord(id=todo.id, due_date=todo.due_date, done_at=todo.done_at),
+        today=today,
+    )
+    if not overdue:
+        raise AppError(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            code="VALIDATION_ERROR",
+            message="Only overdue To-Dos can be turned into an Issue.",
+            fields={"todo_id": "To-Do is either done or not overdue."},
+        )
+
+    title = format_issue_title_from_todo(todo.title, todo.due_date)
+    created, issue = atomic_escalate_issue(
+        db,
+        team=ctx.team,
+        actor=ctx.user,
+        title=title,
+        audit_action="issue.escalated_from_todo",
+        request=request,
+        clock=clock,
+        source_todo_id=todo.id,
+        audit_after_extra={"source_todo_id": todo.id, "due_date": todo.due_date.isoformat()},
+    )
+    response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+
+    owner = db.get(User, issue.owner_id)
+    owner_name = owner.name if owner is not None else issue.owner_id
+    payload = MakeIssueResponseDto(
+        created=created,
+        issue=build_issue_dto(issue, owner_name, todo=todo),
+    )
+    notify_team_workspace_change(background_tasks, ctx.team.id, "issues", db)
+    return ok(payload, request=request, clock=clock)

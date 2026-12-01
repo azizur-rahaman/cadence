@@ -1,5 +1,11 @@
 """API Data Transfer Objects (DTOs) and standard response envelopes."""
 
+from app.dto.audit import (
+    AuditActionType,
+    AuditEntityType,
+    AuditLogDto,
+    AuditLogListDto,
+)
 from app.dto.auth import (
     AuthSessionDto,
     HealthDto,
@@ -28,7 +34,12 @@ from app.dto.issues import (
     CreateIssueRequestDto,
     IssueDto,
     IssueListDto,
+    IssueRockSourceDto,
     IssueSourceDto,
+    IssueTodoSourceDto,
+    MakeIssueFromRockRequestDto,
+    MakeIssueFromTodoRequestDto,
+    MakeIssueResponseDto,
     SolveIssueRequestDto,
     UpdateIssuePriorityRequestDto,
 )
@@ -67,6 +78,10 @@ __all__ = [
     "ActiveMeetingResponseDto",
     "ApiErrorResponse",
     "ApiResponse",
+    "AuditActionType",
+    "AuditEntityType",
+    "AuditLogDto",
+    "AuditLogListDto",
     "AuthSessionDto",
     "CreateIssueRequestDto",
     "CreateTodoRequestDto",
@@ -75,12 +90,17 @@ __all__ = [
     "HealthDto",
     "IssueDto",
     "IssueListDto",
+    "IssueRockSourceDto",
     "IssueSourceDto",
+    "IssueTodoSourceDto",
     "LoginRequestDto",
     "LoginResponseDto",
     "LogoutResponseDto",
     "MakeIssueFromMeasurableRequestDto",
     "MakeIssueFromMeasurableResponseDto",
+    "MakeIssueFromRockRequestDto",
+    "MakeIssueFromTodoRequestDto",
+    "MakeIssueResponseDto",
     "MeasurableGoalDto",
     "MeasurableRowDto",
     "MeasurableStatusDto",

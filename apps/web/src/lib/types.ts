@@ -94,6 +94,18 @@ export interface IssueSourceDto {
   week_start: string;
 }
 
+export interface IssueRockSourceDto {
+  rock_id: string;
+  rock_title?: string | null;
+  quarter?: string | null;
+}
+
+export interface IssueTodoSourceDto {
+  todo_id: string;
+  todo_title?: string | null;
+  due_date?: string | null;
+}
+
 export interface IssueDto {
   id: string;
   team_id: string;
@@ -101,10 +113,13 @@ export interface IssueDto {
   owner_id: string;
   owner_name: string;
   priority: number | null;
+  version: number;
   created_at: string;
   solved_at: string | null;
   resolution_note: string | null;
   source: IssueSourceDto | null;
+  source_rock?: IssueRockSourceDto | null;
+  source_todo?: IssueTodoSourceDto | null;
 }
 
 export interface MeasurableGoalDto {
@@ -119,6 +134,7 @@ export interface ScoreCellDto {
   week_start: string;
   value: number | null;
   status: MeasurableStatus;
+  version?: number | null;
   unsolved_issue_id: string | null;
 }
 
@@ -146,13 +162,16 @@ export interface UpsertScoreResponseDto {
   week_start: string;
   value: number;
   status: MeasurableStatus;
+  version: number;
   unsolved_issue_id: string | null;
 }
 
-export interface MakeIssueFromMeasurableResponseDto {
+export interface MakeIssueResponseDto {
   created: boolean;
   issue: IssueDto;
 }
+
+export type MakeIssueFromMeasurableResponseDto = MakeIssueResponseDto;
 
 export interface IssueListDto {
   unsolved: IssueDto[];
@@ -170,6 +189,7 @@ export interface TodoDto {
   is_overdue: boolean;
   source_issue_id: string | null;
   source_issue_title?: string | null;
+  unsolved_issue_id?: string | null;
   created_at: string;
   meeting_id: string | null;
 }
@@ -213,7 +233,33 @@ export interface RockDto {
   quarter: string;
   status: RockStatus;
   progress_percent: number;
+  unsolved_issue_id?: string | null;
   milestones: MilestoneDto[];
+}
+
+export type AuditEntityType = "score" | "issue" | "todo" | "meeting";
+
+export interface AuditLogDto {
+  id: string;
+  team_id: string;
+  actor_id: string;
+  actor_name: string;
+  actor_role: RoleType;
+  action: string;
+  entity_type: AuditEntityType;
+  entity_id: string;
+  before_state?: Record<string, unknown> | null;
+  after_state: Record<string, unknown>;
+  request_id?: string | null;
+  created_at: string;
+}
+
+export interface AuditLogListDto {
+  team_id: string;
+  total: number;
+  limit: number;
+  offset: number;
+  items: AuditLogDto[];
 }
 
 export interface RockListDto {

@@ -13,6 +13,18 @@ class IssueSourceDto(BaseModel):
     week_start: date
 
 
+class IssueRockSourceDto(BaseModel):
+    rock_id: str
+    rock_title: str | None = None
+    quarter: str | None = None
+
+
+class IssueTodoSourceDto(BaseModel):
+    todo_id: str
+    todo_title: str | None = None
+    due_date: date | None = None
+
+
 class IssueDto(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -22,15 +34,31 @@ class IssueDto(BaseModel):
     owner_id: str
     owner_name: str
     priority: int | None
+    version: int = 1
     created_at: datetime
     solved_at: datetime | None
     resolution_note: str | None
-    source: IssueSourceDto | None
+    source: IssueSourceDto | None = None
+    source_rock: IssueRockSourceDto | None = None
+    source_todo: IssueTodoSourceDto | None = None
 
 
 class IssueListDto(BaseModel):
     unsolved: list[IssueDto]
     solved: list[IssueDto]
+
+
+class MakeIssueFromRockRequestDto(BaseModel):
+    rock_id: str = Field(..., min_length=1)
+
+
+class MakeIssueFromTodoRequestDto(BaseModel):
+    todo_id: str = Field(..., min_length=1)
+
+
+class MakeIssueResponseDto(BaseModel):
+    created: bool
+    issue: IssueDto
 
 
 class CreateIssueRequestDto(BaseModel):
@@ -49,6 +77,7 @@ class CreateIssueRequestDto(BaseModel):
 
 class UpdateIssuePriorityRequestDto(BaseModel):
     priority: int | None = Field(..., ge=1, le=5)
+    expected_version: int | None = Field(default=None, ge=1)
 
 
 class SolveIssueRequestDto(BaseModel):

@@ -84,12 +84,15 @@ function LoginFormContent() {
     <main className="flex min-h-[calc(100vh-var(--header-height))] items-center justify-center bg-surface-sunken px-4 py-10">
       <div className="w-full max-w-[420px] space-y-4">
         <Card className="p-6 shadow-raised">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-sm bg-brand text-xs font-bold tracking-tight text-text-inverse">
-              L10
-            </span>
+          <div className="flex items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/cadence-logo.png"
+              alt="Cadence logo"
+              className="h-7 w-auto shrink-0 object-contain"
+            />
             <div>
-              <h1 className="text-lg font-semibold leading-5 text-text">Sign in to Cadence</h1>
+              <h1 className="text-lg font-bold leading-5 text-text">Sign in to Cadence</h1>
               <p className="text-xs text-text-subtlest">
                 Measure. Commit. Resolve. · Weekly Level 10 Workspace
               </p>

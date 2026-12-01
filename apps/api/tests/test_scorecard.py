@@ -162,6 +162,7 @@ def test_upsert_score_recomputes_status_and_validates_monday(api_client: TestCli
         "week_start": "2026-11-09",
         "value": 12.0,
         "status": "on_track",
+        "version": 1,
         "unsolved_issue_id": None,
     }
 
@@ -172,6 +173,7 @@ def test_upsert_score_recomputes_status_and_validates_monday(api_client: TestCli
     )
     assert r2.status_code == 200
     assert r2.json()["data"]["status"] == "off_track"
+    assert r2.json()["data"]["version"] == 2
 
 
 def test_make_issue_from_measurable_dedup_solved_recreate_and_validation(

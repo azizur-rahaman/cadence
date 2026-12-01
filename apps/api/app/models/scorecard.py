@@ -11,9 +11,11 @@ from sqlalchemy import (
     Date,
     ForeignKey,
     Identity,
+    Integer,
     Numeric,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -62,6 +64,7 @@ class Score(Base):
     __table_args__ = (
         # Leading column measurable_id serves both FK cascades and 13-week range queries
         UniqueConstraint("measurable_id", "week_start", name="uq_scores_measurable_week"),
+        CheckConstraint("version >= 1", name="scores_version_positive"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -70,3 +73,4 @@ class Score(Base):
     )
     week_start: Mapped[date] = mapped_column(Date, nullable=False)
     value: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
